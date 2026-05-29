@@ -1,0 +1,2511 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huveaune Explorer - Application Pédagogique Interactive</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        nature: {
+                            50: '#f2fcf5',
+                            100: '#e1f8e8',
+                            200: '#c3eed0',
+                            300: '#96deb0',
+                            400: '#62c58a',
+                            500: '#3ba86a',
+                            600: '#2a8754',
+                            700: '#236c45',
+                            800: '#1f5639',
+                            900: '#1a4731',
+                        },
+                        river: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        earth: {
+                            50: '#faf7f2',
+                            100: '#f0e6d3',
+                            200: '#e0ccaa',
+                            300: '#c9a876',
+                            400: '#b08a4f',
+                            500: '#967036',
+                            600: '#7a5a2e',
+                            700: '#5e4422',
+                            800: '#4a361e',
+                            900: '#3d2e1b',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'wave': 'wave 2s linear infinite',
+                        'slide-up': 'slideUp 0.6s ease-out',
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        },
+                        wave: {
+                            '0%': { transform: 'translateX(0)' },
+                            '100%': { transform: 'translateX(-50%)' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(30px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .font-serif { font-family: 'Playfair Display', serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #3ba86a; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2a8754; }
+        
+        /* Glass morphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Water animation */
+        .water-bg {
+            background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 50%, #7dd3fc 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        .water-bg::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: repeating-linear-gradient(
+                45deg,
+                transparent,
+                transparent 10px,
+                rgba(255,255,255,0.1) 10px,
+                rgba(255,255,255,0.1) 20px
+            );
+            animation: wave 20s linear infinite;
+        }
+        
+        /* Timeline */
+        .timeline-dot {
+            transition: all 0.3s ease;
+        }
+        .timeline-dot.active {
+            transform: scale(1.3);
+            box-shadow: 0 0 0 6px rgba(59, 168, 106, 0.3);
+        }
+        
+        /* Card hover effects */
+        .species-card {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .species-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 40px -10px rgba(0,0,0,0.15);
+        }
+        .species-card img { object-position: center; }
+
+
+        /* Flood simulator */
+        .flood-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1rem;
+        }
+        .water-level {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, #0284c7, #38bdf8, rgba(56, 189, 248, 0.6));
+            transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .water-level::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 20px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320'%3E%3Cpath fill='%23ffffff' fill-opacity='0.3' d='M0,192L48,197.3C96,203,192,213,288,229.3C384,245,480,267,576,250.7C672,235,768,181,864,181.3C960,181,1056,235,1152,234.7C1248,235,1344,181,1392,154.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z'%3E%3C/path%3E%3C/svg%3E");
+            background-size: cover;
+            animation: wave 3s linear infinite;
+        }
+        
+        /* Management zones */
+        .zone-minimal { background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%); }
+        .zone-tardive { background: linear-gradient(135deg, #fef9c3 0%, #fde047 100%); }
+        .zone-intense { background: linear-gradient(135deg, #fee2e2 0%, #fca5a5 100%); }
+        
+        /* Quiz */
+        .quiz-option, .college-quiz-option {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .quiz-option:hover:not(.disabled), .college-quiz-option:hover:not(.disabled) {
+            transform: translateX(8px);
+            background: #f0fdf4;
+            border-color: #3ba86a;
+        }
+        .quiz-option.correct, .college-quiz-option.correct {
+            background: #dcfce7 !important;
+            border-color: #16a34a !important;
+            color: #166534;
+        }
+        .quiz-option.wrong, .college-quiz-option.wrong {
+            background: #fee2e2 !important;
+            border-color: #dc2626 !important;
+            color: #991b1b;
+        }
+        
+        /* Map custom */
+        #map { height: 500px; border-radius: 1rem; z-index: 1; }
+        
+        /* Determination key */
+        .key-step {
+            display: none;
+            animation: slideUp 0.5s ease-out;
+        }
+        .key-step.active {
+            display: block;
+        }
+        
+        /* Particle background */
+        .particles {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(59, 168, 106, 0.1);
+            animation: float 8s infinite ease-in-out;
+        }
+        
+        /* Tab transitions */
+        .tab-content {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .tab-content.active {
+            display: block;
+            opacity: 1;
+        }
+        
+        /* Before/After slider */
+        .ba-slider {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1rem;
+        }
+        .ba-slider img {
+            width: 100%;
+            display: block;
+        }
+        .ba-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 100%;
+            overflow: hidden;
+            border-right: 3px solid white;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.3);
+        }
+        .ba-handle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            cursor: ew-resize;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        /* High-Fidelity Simulation Animations */
+        @keyframes dash {
+            from { stroke-dashoffset: 100; }
+            to { stroke-dashoffset: 0; }
+        }
+        .sim-flow-line {
+            stroke-dasharray: 10, 5;
+            animation: dash 2s linear infinite;
+        }
+        @keyframes alert-blink {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.05); }
+        }
+        .sim-alert-blink {
+            animation: alert-blink 1.5s ease-in-out infinite;
+        }
+    </style>
+<base>
+
+    <!-- Modal Vidéo Animation Crue -->
+    <style>
+        #crue-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(0,0,0,0.92);
+            backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            animation: fadeInModal 0.3s ease;
+        }
+        #crue-modal.open {
+            display: flex;
+        }
+        @keyframes fadeInModal {
+            from { opacity: 0; transform: scale(0.96); }
+            to   { opacity: 1; transform: scale(1); }
+        }
+        #crue-modal video {
+            max-width: 92vw;
+            max-height: 82vh;
+            border-radius: 16px;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.8);
+            border: 2px solid rgba(255,255,255,0.15);
+        }
+        #crue-modal-close {
+            position: absolute;
+            top: 20px;
+            right: 24px;
+            background: rgba(255,255,255,0.12);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: white;
+            font-size: 1.5rem;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            backdrop-filter: blur(4px);
+        }
+        #crue-modal-close:hover { background: rgba(255,255,255,0.25); }
+        #crue-modal-title {
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+            opacity: 0.85;
+        }
+    </style>
+
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased overflow-hidden">
+
+    <!-- Modal Vidéo Animation Crue -->
+    <div id="crue-modal" onclick="closeCrueVideoOnBg(event)">
+        <button id="crue-modal-close" onclick="closeCrueVideo()" title="Fermer">&#x2715;</button>
+        <div id="crue-modal-title"><i class="fas fa-water" style="margin-right:8px;color:#60a5fa;"></i>Animation Crue — Huveaune</div>
+        <video id="crue-video" controls autoplay>
+            <source src="images/animation crue.mp4" type="video/mp4">
+            Votre navigateur ne supporte pas la lecture vidéo.
+        </video>
+    </div>
+
+    <!-- Particles Background -->
+    <div id="particles" class="particles"></div>
+
+    <!-- Landing Page / Presentation -->
+    <div id="landing-page" class="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900 transition-all duration-1000">
+        <!-- Background Image with Overlay -->
+        <div class="absolute inset-0 z-0">
+            <img src="images/zone humide.jpg" class="w-full h-full object-cover opacity-60" alt="Zone humide Huveaune">
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent"></div>
+        </div>
+
+        <div class="relative z-10 max-w-4xl px-6 text-center animate-fade-in">
+            <div class="inline-flex items-center space-x-3 mb-6 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full border border-white/20">
+                <i class="fas fa-water text-river-400"></i>
+                <span class="text-white text-sm font-bold tracking-widest uppercase">Projet Pédagogique Interactif</span>
+            </div>
+            
+            <h1 class="font-serif text-5xl md:text-7xl text-white font-bold mb-8 drop-shadow-2xl">
+                Huveaune <span class="text-nature-400 italic">Explorer</span>
+            </h1>
+            
+            <p class="text-xl md:text-2xl text-slate-200 mb-12 max-w-2xl mx-auto leading-relaxed font-light">
+                Bienvenue au Parc de la Confluence d'Auriol. Plongez dans l'histoire, la nature et les secrets de notre fleuve.
+            </p>
+
+            <div class="grid md:grid-cols-2 gap-6 text-left mb-12">
+                <div class="bg-white/5 backdrop-blur-sm border border-white/10 p-5 rounded-2xl group hover:bg-white/10 transition-all">
+                    <div class="flex items-center space-x-4 mb-3">
+                        <div class="w-10 h-10 rounded-xl bg-nature-500/20 flex items-center justify-center text-nature-400">
+                            <i class="fas fa-history text-xl"></i>
+                        </div>
+                        <h3 class="text-white font-bold">Histoire & Evolution</h3>
+                    </div>
+                    <p class="text-slate-400 text-sm">Découvrez comment une friche dégradée est redevenue un écosystème vivant entre 2016 et 2030.</p>
+                </div>
+                
+                <div class="bg-white/5 backdrop-blur-sm border border-white/10 p-5 rounded-2xl group hover:bg-white/10 transition-all">
+                    <div class="flex items-center space-x-4 mb-3">
+                        <div class="w-10 h-10 rounded-xl bg-river-500/20 flex items-center justify-center text-river-400">
+                            <i class="fas fa-leaf text-xl"></i>
+                        </div>
+                        <h3 class="text-white font-bold">Clé de Biodiversité</h3>
+                    </div>
+                    <p class="text-slate-400 text-sm">Apprenez à identifier les espèces emblématiques de la ripisylve grâce à un outil scientifique interactif.</p>
+                </div>
+
+                <div class="bg-white/5 backdrop-blur-sm border border-white/10 p-5 rounded-2xl group hover:bg-white/10 transition-all">
+                    <div class="flex items-center space-x-4 mb-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400">
+                            <i class="fas fa-house-flood text-xl"></i>
+                        </div>
+                        <h3 class="text-white font-bold">Simulateur de Crue</h3>
+                    </div>
+                    <p class="text-slate-400 text-sm">Expérimentez le rôle protecteur de la zone humide et comprenez les enjeux de la gestion des risques.</p>
+                </div>
+
+                <div class="bg-white/5 backdrop-blur-sm border border-white/10 p-5 rounded-2xl group hover:bg-white/10 transition-all">
+                    <div class="flex items-center space-x-4 mb-3">
+                        <div class="w-10 h-10 rounded-xl bg-earth-500/20 flex items-center justify-center text-earth-400">
+                            <i class="fas fa-hand-holding-heart text-xl"></i>
+                        </div>
+                        <h3 class="text-white font-bold">Agir pour le Fleuve</h3>
+                    </div>
+                    <p class="text-slate-400 text-sm">Explorez les techniques de génie végétal et contribuez à la surveillance du site par vos observations.</p>
+                </div>
+            </div>
+
+            <button onclick="enterApp()" class="group relative inline-flex items-center justify-center px-10 py-4 font-bold text-white transition-all duration-200 bg-nature-600 rounded-full hover:bg-nature-500 shadow-2xl hover:shadow-nature-500/40 transform hover:-translate-y-1">
+                <span>Commencer l'exploration</span>
+                <i class="fas fa-arrow-right ml-3 transition-transform group-hover:translate-x-2"></i>
+            </button>
+        </div>
+        
+        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 text-slate-500 text-xs tracking-widest uppercase opacity-50">
+            Collège Ubelka · Auriol
+        </div>
+    </div>
+
+    <!-- Navigation (Hidden by default) -->
+    <nav id="main-nav" class="fixed top-0 w-full z-50 glass border-b border-slate-200/50 opacity-0 translate-y-[-20px] transition-all duration-700 pointer-events-none">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-nature-400 to-river-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">
+                        <i class="fas fa-water"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-serif text-xl font-bold text-slate-800 leading-tight">Huveaune Explorer</h1>
+                        <p class="text-xs text-slate-500 font-medium">Parc de la Confluence · Auriol</p>
+                    </div>
+                </div>
+                
+                <div class="hidden md:flex space-x-1 bg-slate-100/80 p-1 rounded-xl">
+                    <button onclick="switchTab('histoire')" id="tab-histoire" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 bg-white text-nature-700 shadow-sm">
+                        <i class="fas fa-clock-rotate-left mr-2"></i>Histoire
+                    </button>
+                    <button onclick="switchTab('biodiversite')" id="tab-biodiversite" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 text-slate-600 hover:text-nature-600">
+                        <i class="fas fa-leaf mr-2"></i>Biodiversité
+                    </button>
+                    <button onclick="switchTab('risques')" id="tab-risques" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 text-slate-600 hover:text-river-600">
+                        <i class="fas fa-house-flood mr-2"></i>Inondations
+                    </button>
+                    <button onclick="switchTab('preservation')" id="tab-preservation" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 text-slate-600 hover:text-earth-600">
+                        <i class="fas fa-hand-holding-heart mr-2"></i>Préservation
+                    </button>
+                </div>
+                
+                <!-- Mobile menu button -->
+                <button onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden glass border-t border-slate-200">
+            <div class="px-4 py-3 space-y-2">
+                <button onclick="switchTab('histoire')" class="w-full text-left px-4 py-3 rounded-lg hover:bg-nature-50 text-slate-700 font-medium">
+                    <i class="fas fa-clock-rotate-left mr-3 text-nature-500"></i>Histoire du Fleuve
+                </button>
+                <button onclick="switchTab('biodiversite')" class="w-full text-left px-4 py-3 rounded-lg hover:bg-nature-50 text-slate-700 font-medium">
+                    <i class="fas fa-leaf mr-3 text-nature-500"></i>Biodiversité Locale
+                </button>
+                <button onclick="switchTab('risques')" class="w-full text-left px-4 py-3 rounded-lg hover:bg-river-50 text-slate-700 font-medium">
+                    <i class="fas fa-house-flood mr-3 text-river-500"></i>Risques & Inondations
+                </button>
+                <button onclick="switchTab('preservation')" class="w-full text-left px-4 py-3 rounded-lg hover:bg-earth-50 text-slate-700 font-medium">
+                    <i class="fas fa-hand-holding-heart mr-3 text-earth-500"></i>Préservation
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="pt-20 pb-12 relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- TAB: HISTOIRE DU FLEUVE -->
+        <div id="content-histoire" class="tab-content active">
+            <!-- Hero -->
+            <div class="relative rounded-3xl overflow-hidden mb-10 bg-gradient-to-br from-nature-800 to-nature-900 text-white shadow-2xl">
+                <div class="absolute inset-0 opacity-20">
+                    <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path d="M0,50 Q25,30 50,50 T100,50 L100,100 L0,100 Z" fill="white" opacity="0.1"/>
+                        <path d="M0,60 Q25,40 50,60 T100,60 L100,100 L0,100 Z" fill="white" opacity="0.05"/>
+                    </svg>
+                </div>
+                <div class="relative z-10 p-8 md:p-12 text-center">
+                    <span class="inline-block px-4 py-1 rounded-full bg-white/20 text-sm font-medium mb-4 backdrop-blur-sm border border-white/20">
+                        <i class="fas fa-landmark mr-2"></i>Patrimoine & Renaturation
+                    </span>
+                    <h2 class="font-serif text-4xl md:text-5xl font-bold mb-4">L'Huveaune Retrouvée</h2>
+                    <p class="text-lg md:text-xl text-nature-100 max-w-2xl mx-auto leading-relaxed">
+                        De la friche dégradée de 2016 au fleuve vivant de 2030, découvrez la métamorphose 
+                        du Parc de la Confluence à Auriol.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Timeline -->
+            <div class="mb-12">
+                <div class="flex justify-center mb-8">
+                    <div class="inline-flex bg-white rounded-full p-1.5 shadow-lg border border-slate-100">
+                        <button onclick="setTimeline(2016)" id="tl-2016" class="timeline-btn px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 bg-slate-100 text-slate-500">
+                            2016
+                        </button>
+                        <button onclick="setTimeline(2018)" id="tl-2018" class="timeline-btn px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 bg-nature-500 text-white shadow-md mx-2">
+                            2018
+                        </button>
+                        <button onclick="setTimeline(2030)" id="tl-2030" class="timeline-btn px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 bg-slate-100 text-slate-500">
+                            2030
+                        </button>
+                    </div>
+                </div>
+
+                <div id="timeline-content" class="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+                    <!-- Content injected by JS -->
+                </div>
+            </div>
+
+            <!-- Évolution chronologique -->
+            <div class="bg-white rounded-2xl shadow-lg p-8 border border-slate-100 mb-12">
+                <h3 class="font-serif text-2xl font-bold text-slate-800 mb-6">Évolution chronologique</h3>
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="space-y-2">
+                        <img src="images/etat initial 2016.jpg" class="rounded-lg shadow-md aspect-video object-cover" alt="2016 : État initial">
+                        <p class="text-center font-bold text-slate-700">2016 : État initial</p>
+                    </div>
+                    <div class="space-y-2">
+                        <img src="images/travaux 2018.jpg" class="rounded-lg shadow-md aspect-video object-cover" alt="2018 : Travaux">
+                        <p class="text-center font-bold text-slate-700">2018 : Travaux</p>
+                    </div>
+                    <div class="space-y-2">
+                        <img src="images/fleuve retrouvé avenir 2030.jpg" class="rounded-lg shadow-md aspect-video object-cover" alt="2030 : Vision future">
+                        <p class="text-center font-bold text-slate-700">2030 : Vision future</p>
+                    </div>
+                </div>
+            </div>
+
+             <!-- Travaux de renaturation -->
+             <div class="bg-gradient-to-r from-nature-50 to-river-50 rounded-2xl p-8 border border-nature-100">
+                 <h3 class="font-serif text-2xl font-bold text-slate-800 mb-6 flex items-center">
+                     <i class="fas fa-person-digging text-earth-600 mr-3"></i>
+                     Les Travaux de Renaturation
+                 </h3>
+                 <div class="grid md:grid-cols-3 gap-6">
+                     <div class="bg-white rounded-xl p-5 shadow-md hover:shadow-lg transition-shadow">
+                         <div class="w-12 h-12 rounded-full bg-earth-100 flex items-center justify-center text-earth-600 text-xl mb-3">
+                             <i class="fas fa-mountain"></i>
+                         </div>
+                         <h4 class="font-bold text-slate-800 mb-2">Terrassement</h4>
+                         <p class="text-sm text-slate-600">Remodelage des sols, enlèvement des remblais qui envahissaient le lit du cours d'eau pour restaurer le lit majeur.</p>
+                     </div>
+                     <div class="bg-white rounded-xl p-5 shadow-md hover:shadow-lg transition-shadow">
+                         <div class="w-12 h-12 rounded-full bg-nature-100 flex items-center justify-center text-nature-600 text-xl mb-3">
+                             <i class="fas fa-water"></i>
+                         </div>
+                         <h4 class="font-bold text-slate-800 mb-2">Méandrage</h4>
+                         <p class="text-sm text-slate-600">Création d'un lit mineur naturel avec des courbes favorisant la biodiversité et la rétention d'eau.</p>
+                     </div>
+                     <div class="bg-white rounded-xl p-5 shadow-md hover:shadow-lg transition-shadow">
+                         <div class="w-12 h-12 rounded-full bg-river-100 flex items-center justify-center text-river-600 text-xl mb-3">
+                             <i class="fas fa-tree"></i>
+                         </div>
+                         <h4 class="font-bold text-slate-800 mb-2">Génie Végétal</h4>
+                         <p class="text-sm text-slate-600">Utilisation de fascines de saules et géonattes en coco pour stabiliser les berges naturellement.</p>
+                     </div>
+                 </div>
+             </div>
+             
+             <!-- Bouton Travaux de Restauration -->
+             <div class="text-center mt-8">
+                 <button onclick="zoomImage('images/travaux de restauration.jpg', 'Travaux de Restauration 2018')" class="w-full max-w-xs px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-xl font-bold text-lg flex items-center justify-center gap-3 hover:shadow-lg transition-all transform hover:-translate-y-1">
+                     <i class="fas fa-tools fa-xl"></i>
+                     <span>Voir les Travaux de Restauration</span>
+                 </button>
+             </div>
+         </div>
+
+        <!-- TAB: BIODIVERSITÉ -->
+        <div id="content-biodiversite" class="tab-content">
+            <div class="relative rounded-3xl overflow-hidden mb-10 bg-gradient-to-br from-nature-700 to-nature-900 text-white shadow-2xl">
+                <div class="relative z-10 p-8 md:p-12 text-center">
+                    <span class="inline-block px-4 py-1 rounded-full bg-white/20 text-sm font-medium mb-4 backdrop-blur-sm border border-white/20">
+                        <i class="fas fa-dna mr-2"></i>Flore & Faune Locale
+                    </span>
+                    <h2 class="font-serif text-4xl md:text-5xl font-bold mb-4">La Biodiversité de l'Huveaune</h2>
+                    <p class="text-lg md:text-xl text-nature-100 max-w-2xl mx-auto">
+                        Explorez la ripisylve et ses habitants : du gecko de Maurétanie au héron cendré, 
+                        une faune et une flore uniques à préserver.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-8">
+                <!-- Clé de détermination interactive -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sticky top-24">
+                        <h3 class="font-serif text-xl font-bold text-slate-800 mb-4 flex items-center">
+                            <i class="fas fa-key text-amber-500 mr-2"></i>
+                            Clé de Détermination
+                        </h3>
+                        <p class="text-sm text-slate-500 mb-6">Suivez les étapes pour identifier une espèce !</p>
+                        
+                        <div id="key-history" class="hidden mb-4 space-y-2 border-l-2 border-slate-100 pl-3">
+                            <!-- History items will be injected here -->
+                        </div>
+
+                        <div id="determination-key" class="space-y-4">
+                            <!-- Questions and results will be injected here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gallery -->
+                <div class="lg:col-span-2">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="font-serif text-2xl font-bold text-slate-800">Galerie des Espèces</h3>
+                        <div class="flex space-x-2">
+                            <button onclick="filterSpecies('all')" class="filter-btn px-4 py-2 rounded-full text-sm font-medium bg-nature-500 text-white shadow-md transition-all" data-filter="all">Toutes</button>
+                            <button onclick="filterSpecies('flora')" class="filter-btn px-4 py-2 rounded-full text-sm font-medium bg-white text-slate-600 border border-slate-200 hover:border-nature-300 transition-all" data-filter="flora">Flore</button>
+                            <button onclick="filterSpecies('fauna')" class="filter-btn px-4 py-2 rounded-full text-sm font-medium bg-white text-slate-600 border border-slate-200 hover:border-nature-300 transition-all" data-filter="fauna">Faune</button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid sm:grid-cols-2 gap-5" id="species-grid">
+                        <!-- Species cards injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quiz Section -->
+            <div class="mt-12 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+                <div class="bg-gradient-to-r from-amber-50 to-orange-50 p-6 border-b border-amber-100">
+                    <h3 class="font-serif text-2xl font-bold text-slate-800 flex items-center">
+                        <i class="fas fa-puzzle-piece text-amber-500 mr-3"></i>
+                        Quiz Nature : "Qui suis-je ?"
+                    </h3>
+                    <p class="text-slate-600 mt-2">Testez vos connaissances sur la biodiversité locale !</p>
+                </div>
+                <div class="p-6 md:p-8" id="quiz-container">
+                    <!-- Quiz injected by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: RISQUES & INONDATIONS -->
+        <div id="content-risques" class="tab-content">
+            <div class="relative rounded-3xl overflow-hidden mb-10 bg-gradient-to-br from-river-800 to-slate-800 text-white shadow-2xl">
+                <div class="relative z-10 p-8 md:p-12 text-center">
+                    <span class="inline-block px-4 py-1 rounded-full bg-white/20 text-sm font-medium mb-4 backdrop-blur-sm border border-white/20">
+                        <i class="fas fa-shield-halved mr-2"></i>Gestion des Risques
+                    </span>
+                    <h2 class="font-serif text-4xl md:text-5xl font-bold mb-4">Simulateur de Crue & Zone Humide</h2>
+                    <p class="text-lg md:text-xl text-river-100 max-w-2xl mx-auto">
+                        Comprenez le rôle protecteur de la zone humide et des méandres lors d'une crue de l'Huveaune.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Interactive High-Fidelity Simulation (Integrated React App) -->
+            <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden mb-12">
+                <iframe 
+                    src="animation zone humide meandre/dist/index.html" 
+                    class="w-full border-none block" 
+                    style="height: 840px;"
+                    title="Simulateur Hydrologique Premium de Zone Humide et Méandres"
+                    loading="lazy">
+                </iframe>
+            </div>
+
+            <!-- Map Section -->
+            <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="font-serif text-2xl font-bold text-slate-800 flex items-center">
+                            <i class="fas fa-map-location-dot text-river-600 mr-3"></i>
+                            L'Huveaune au Collège Ubelka
+                        </h3>
+                        <p class="text-slate-500 text-sm">Zone humide et ripisylve d'Auriol</p>
+                    </div>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <a href="images/comparaison-images.html" target="_blank" class="bg-river-50 px-4 py-2 rounded-xl border border-river-100 flex items-center hover:bg-river-100 transition-all shadow-sm">
+                            <i class="fas fa-layer-group text-river-600 mr-2"></i>
+                            <span class="text-xs font-bold text-river-800">Carte Aléa</span>
+                        </a>
+                        <button onclick="openCrueVideo()" class="bg-gradient-to-r from-blue-600 to-river-600 px-4 py-2 rounded-xl border border-blue-300 flex items-center hover:from-blue-500 hover:to-river-500 transition-all shadow-md group">
+                            <i class="fas fa-circle-play text-white mr-2 group-hover:scale-110 transition-transform"></i>
+                            <span class="text-xs font-bold text-white">▶ Animation Crue</span>
+                        </button>
+                        <div class="bg-nature-50 px-4 py-2 rounded-xl border border-nature-100 flex items-center">
+                            <i class="fas fa-graduation-cap text-nature-600 mr-2"></i>
+                            <span class="text-xs font-bold text-nature-800">Collège Ubelka</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="relative w-full shadow-2xl h-[600px] rounded-3xl overflow-hidden bg-slate-100 border-4 border-white">
+                    <!-- Image de fond : La carte clean -->
+                    <img src="images/carte_huveaune_clean.jpg" class="w-full h-full object-cover transition-transform duration-1000" alt="Carte de l'Huveaune">
+                    
+                    <!-- Overlay de protection et titre -->
+                    <div class="absolute top-4 left-4 z-10">
+                        <span class="bg-slate-900/60 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-full border border-white/20">
+                            <i class="fas fa-camera-retro mr-2 text-river-300"></i>Points d'observation (1-5)
+                        </span>
+                    </div>
+
+                    <!-- Pastilles interactives (Alignées avec précision sur les points de la carte) -->
+                    <!-- Point 1 (Jaune sur la carte) -->
+                    <button onclick="zoomImage('images/1.jpg', 'Observation Terrain 1')" class="absolute z-20 group/pastille transition-all hover:scale-110 -translate-x-1/2 -translate-y-1/2" style="top: 39%; left: 32.50%;">
+                        <div class="relative flex h-6 w-6 items-center justify-center">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-60"></span>
+                            <span class="relative inline-flex rounded-full h-5 w-5 bg-white/10 border border-white/30 items-center justify-center text-white/0 shadow-sm hover:bg-white/20 transition-colors"></span>
+                            <span class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/pastille:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Voir la photo 1</span>
+                        </div>
+                    </button>
+
+                    <!-- Point 2 (Orange sur la carte) -->
+                    <button onclick="zoomImage('images/2.jpg', 'Observation Terrain 2')" class="absolute z-20 group/pastille transition-all hover:scale-110 -translate-x-1/2 -translate-y-1/2" style="top: 31.22%; left: 44.68%;">
+                        <div class="relative flex h-6 w-6 items-center justify-center">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-60"></span>
+                            <span class="relative inline-flex rounded-full h-5 w-5 bg-white/10 border border-white/30 items-center justify-center text-white/0 shadow-sm hover:bg-white/20 transition-colors"></span>
+                            <span class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/pastille:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Voir la photo 2</span>
+                        </div>
+                    </button>
+
+                    <!-- Point 3 (Bleu sur la carte) -->
+                    <button onclick="zoomImage('images/3.jpg', 'Observation Terrain 3')" class="absolute z-20 group/pastille transition-all hover:scale-110 -translate-x-1/2 -translate-y-1/2" style="top: 35.30%; left: 37.5%;">
+                        <div class="relative flex h-6 w-6 items-center justify-center">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-60"></span>
+                            <span class="relative inline-flex rounded-full h-5 w-5 bg-white/10 border border-white/30 items-center justify-center text-white/0 shadow-sm hover:bg-white/20 transition-colors"></span>
+                            <span class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/pastille:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Voir la photo 3</span>
+                        </div>
+                    </button>
+
+                    <!-- Point 4 (Vert sur la carte) -->
+                    <button onclick="zoomImage('images/4.jpg', 'Observation Terrain 4')" class="absolute z-20 group/pastille transition-all hover:scale-110 -translate-x-1/2 -translate-y-1/2" style="top: 37.83%; left: 24.10%;">
+                        <div class="relative flex h-6 w-6 items-center justify-center">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60"></span>
+                            <span class="relative inline-flex rounded-full h-5 w-5 bg-white/10 border border-white/30 items-center justify-center text-white/0 shadow-sm hover:bg-white/20 transition-colors"></span>
+                            <span class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/pastille:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Voir la photo 4</span>
+                        </div>
+                    </button>
+
+                    <!-- Point 5 (Bas du fleuve) -->
+                    <button onclick="zoomImage('images/5.jpeg', 'Observation Terrain 5')" class="absolute z-20 group/pastille transition-all hover:scale-110 -translate-x-1/2 -translate-y-1/2" style="top: 29.70%; left: 32.80%;">
+                        <div class="relative flex h-6 w-6 items-center justify-center">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-60"></span>
+                            <span class="relative inline-flex rounded-full h-5 w-5 bg-white/10 border border-white/30 items-center justify-center text-white/0 shadow-sm hover:bg-white/20 transition-colors"></span>
+                            <span class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover/pastille:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Voir la photo 5</span>
+                        </div>
+                    </button>
+                </div>
+                
+                <!-- ── Légende de la carte ── -->
+                <div class="mt-6 bg-slate-50 rounded-2xl border border-slate-200 p-4">
+                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1">
+                        <i class="fas fa-map-legend"></i> Légende & Interaction
+                    </p>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+
+                        <!-- Collège Ubelka -->
+                        <div class="flex flex-col items-center gap-2 bg-white rounded-xl border border-slate-100 p-3 shadow-sm">
+                            <div class="w-8 h-8 rounded-full bg-red-100 border-2 border-red-500 flex items-center justify-center text-red-600">
+                                <i class="fas fa-graduation-cap text-xs"></i>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-600 text-center leading-tight">Collège Ubelka</span>
+                        </div>
+
+                        <!-- Photos Terrain -->
+                        <div class="flex flex-col items-center gap-2 bg-white rounded-xl border border-slate-100 p-3 shadow-sm">
+                            <div class="w-8 h-8 rounded-full bg-river-600 border-2 border-white flex items-center justify-center text-white shadow-sm">
+                                <i class="fas fa-camera text-xs"></i>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-600 text-center leading-tight">Photos Interactives</span>
+                        </div>
+
+                        <!-- Zoom -->
+                        <div class="flex flex-col items-center gap-2 bg-white rounded-xl border border-slate-100 p-3 shadow-sm">
+                            <div class="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500">
+                                <i class="fas fa-search-plus text-xs"></i>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-600 text-center leading-tight">Cliquer pour zoomer</span>
+                        </div>
+
+                        <!-- Lit de l'Huveaune -->
+                        <div class="flex flex-col items-center gap-2 bg-white rounded-xl border border-slate-100 p-3 shadow-sm">
+                            <svg width="40" height="10" viewBox="0 0 44 14" aria-hidden="true" class="mt-2">
+                                <line x1="2" y1="7" x2="42" y2="7" stroke="#e00000" stroke-width="5" stroke-linecap="round"/>
+                            </svg>
+                            <span class="text-[11px] font-semibold text-slate-600 text-center leading-tight">Lit du fleuve</span>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: PRÉSERVATION & CITOYENNETÉ -->
+        <div id="content-preservation" class="tab-content">
+            <div class="relative rounded-3xl overflow-hidden mb-10 bg-gradient-to-br from-earth-700 to-earth-900 text-white shadow-2xl">
+                <div class="relative z-10 p-8 md:p-12 text-center">
+                    <span class="inline-block px-4 py-1 rounded-full bg-white/20 text-sm font-medium mb-4 backdrop-blur-sm border border-white/20">
+                        <i class="fas fa-hand-holding-heart mr-2"></i>Agir Ensemble
+                    </span>
+                    <h2 class="font-serif text-4xl md:text-5xl font-bold mb-4">Préservation & Citoyenneté</h2>
+                    <p class="text-lg md:text-xl text-earth-100 max-w-2xl mx-auto">
+                        De la gestion différenciée au génie végétal, découvrez comment chacun peut 
+                        participer à la protection de l'Huveaune.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Gestion Différenciée -->
+            <div class="mb-12">
+                <h3 class="font-serif text-2xl font-bold text-slate-800 mb-6 flex items-center">
+                    <i class="fas fa-sliders text-earth-600 mr-3"></i>
+                    La Gestion Différenciée des Milieux
+                </h3>
+                
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <button onclick="setManagement('minimal')" id="btn-minimal" class="relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-500 border-2 border-nature-300 shadow-lg transform scale-105">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-nature-200 rounded-full -mr-16 -mt-16 opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 rounded-full bg-nature-100 flex items-center justify-center text-nature-600 text-2xl mb-4 shadow-sm">
+                                <i class="fas fa-seedling"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-lg mb-2">Gestion Minimale</h4>
+                            <p class="text-sm text-slate-600">Bois de la Confluence & Zone humide</p>
+                        </div>
+                    </button>
+                    
+                    <button onclick="setManagement('tardive')" id="btn-tardive" class="relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-500 border-2 border-transparent hover:border-amber-300 shadow-md">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-amber-200 rounded-full -mr-16 -mt-16 opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 text-2xl mb-4 shadow-sm">
+                                <i class="fas fa-scissors"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-lg mb-2">Fauche Tardive</h4>
+                            <p class="text-sm text-slate-600">Talus secs & Prairies naturelles</p>
+                        </div>
+                    </button>
+                    
+                    <button onclick="setManagement('intense')" id="btn-intense" class="relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-500 border-2 border-transparent hover:border-red-300 shadow-md">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-red-200 rounded-full -mr-16 -mt-16 opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl mb-4 shadow-sm">
+                                <i class="fas fa-tractor"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-lg mb-2">Gestion Intensive</h4>
+                            <p class="text-sm text-slate-600">Espaces de loisirs & Accès</p>
+                        </div>
+                    </button>
+                </div>
+
+                <div id="management-display" class="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden transition-all duration-500">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- Génie Végétal -->
+            <div class="mb-12">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                    <h3 class="font-serif text-2xl font-bold text-slate-800 flex items-center">
+                        <i class="fas fa-hammer text-earth-600 mr-3"></i>
+                        Le Génie Végétal
+                    </h3>
+                    <button onclick="zoomImage('images/genie civil.jpg', 'Génie Civil - Ouvrages de protection')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-bold transition-all flex items-center gap-2 border border-slate-200 shadow-sm">
+                        <i class="fas fa-bridge"></i>
+                        <span>Voir le Génie Civil</span>
+                    </button>
+                </div>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-100 group">
+                        <div class="h-48 overflow-hidden relative cursor-zoom-in" onclick="zoomImage('https://kimi-web-img.moonshot.cn/img/www.genie-vegetal.eu/a6b63191c894516653907d7ededa6ef66b2828e9.jpg', 'Fascines de saules')">
+                            <img src="https://kimi-web-img.moonshot.cn/img/www.genie-vegetal.eu/a6b63191c894516653907d7ededa6ef66b2828e9.jpg" alt="Fascines de saules" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i class="fas fa-search-plus text-white text-3xl"></i>
+                            </div>
+                            <div class="absolute bottom-4 left-4 text-white font-bold text-lg">Fascines de Saules</div>
+                        </div>
+                        <div class="p-5">
+                            <p class="text-slate-600 text-sm leading-relaxed mb-3">
+                                Branches de saules tressées en fagots, enfoncées dans la berge pour la stabiliser. 
+                                Les saules reprennent racine et maintiennent naturellement le sol.
+                            </p>
+                            <div class="flex items-center text-xs text-nature-600 font-medium">
+                                <i class="fas fa-check-circle mr-2"></i> Technique 100% naturelle et durable
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-100 group">
+                        <div class="h-48 overflow-hidden relative cursor-zoom-in" onclick="zoomImage('https://kimi-web-img.moonshot.cn/img/www.lacompagniedesforestiers.com/c893fa30564527badbbb7a015817da92bddd1f18.jpg', 'Plantations de berges')">
+                            <img src="https://kimi-web-img.moonshot.cn/img/www.lacompagniedesforestiers.com/c893fa30564527badbbb7a015817da92bddd1f18.jpg" alt="Plantations de berges" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i class="fas fa-search-plus text-white text-3xl"></i>
+                            </div>
+                            <div class="absolute bottom-4 left-4 text-white font-bold text-lg">Plantations de Berges</div>
+                        </div>
+                        <div class="p-5">
+                            <p class="text-slate-600 text-sm leading-relaxed mb-3">
+                                Plantations de saules et géonattes en coco pour retenir le talus. 
+                                La végétation s'installe spontanément et crée de nouveaux habitats.
+                            </p>
+                            <div class="flex items-center text-xs text-nature-600 font-medium">
+                                <i class="fas fa-check-circle mr-2"></i> Recolonisation rapide par la faune
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Participatory Tool -->
+            <div class="grid lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6">
+                    <h3 class="font-serif text-xl font-bold text-slate-800 mb-4 flex items-center">
+                        <i class="fas fa-bullhorn text-river-600 mr-3"></i>
+                        Signaler un Observation
+                    </h3>
+                    <p class="text-sm text-slate-500 mb-6">Participez à la surveillance citoyenne de la zone humide.</p>
+                    
+                    <form id="report-form" onsubmit="submitReport(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Type d'observation</label>
+                            <select id="report-type" class="w-full px-4 py-2 rounded-lg border border-slate-200 focus:border-river-400 focus:ring-2 focus:ring-river-100 outline-none transition-all">
+                                <option value="biodiversity">🦋 Biodiversité (espèce rare, nouvelle...)</option>
+                                <option value="pollution">⚠️ Pollution ou dépôt sauvage</option>
+                                <option value="degradation">🌳 Dégradation des berges</option>
+                                <option value="embacle">🪵 Embâcle (branches bloquantes)</option>
+                                <option value="other">📝 Autre</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Localisation approximative</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" onclick="setReportLocation('bois')" class="loc-btn px-3 py-2 rounded-lg border border-slate-200 text-sm text-center hover:bg-nature-50 transition-colors" data-loc="bois">Bois de la Confluence</button>
+                                <button type="button" onclick="setReportLocation('zone-humide')" class="loc-btn px-3 py-2 rounded-lg border border-slate-200 text-sm text-center hover:bg-nature-50 transition-colors" data-loc="zone-humide">Zone humide</button>
+                                <button type="button" onclick="setReportLocation('berges')" class="loc-btn px-3 py-2 rounded-lg border border-slate-200 text-sm text-center hover:bg-nature-50 transition-colors" data-loc="berges">Berges</button>
+                                <button type="button" onclick="setReportLocation('prairie')" class="loc-btn px-3 py-2 rounded-lg border border-slate-200 text-sm text-center hover:bg-nature-50 transition-colors" data-loc="prairie">Prairies</button>
+                            </div>
+                            <input type="hidden" id="report-location" required>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                            <textarea id="report-desc" rows="3" class="w-full px-4 py-2 rounded-lg border border-slate-200 focus:border-river-400 focus:ring-2 focus:ring-river-100 outline-none transition-all resize-none" placeholder="Décrivez ce que vous avez observé..." required></textarea>
+                        </div>
+                        
+                        <button type="submit" class="w-full py-3 bg-gradient-to-r from-nature-500 to-nature-600 text-white rounded-lg font-bold shadow-lg hover:shadow-xl hover:from-nature-600 hover:to-nature-700 transition-all transform hover:-translate-y-0.5">
+                            <i class="fas fa-paper-plane mr-2"></i>Envoyer le signalement
+                        </button>
+                    </form>
+                </div>
+
+                 <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6">
+                     <h3 class="font-serif text-xl font-bold text-slate-800 mb-4 flex items-center">
+                         <i class="fas fa-clipboard-list text-earth-600 mr-3"></i>
+                         Derniers Signalements
+                     </h3>
+                     <div id="reports-list" class="space-y-3 max-h-[400px] overflow-y-auto pr-2">
+                         <!-- Injected by JS -->
+                     </div>
+                 </div>
+             </div>
+             
+             <!-- Quiz Niveau Collège -->
+             <div class="mt-12 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+                 <div class="bg-gradient-to-r from-emerald-50 to-green-50 p-6 border-b border-emerald-100">
+                     <h3 class="font-serif text-2xl font-bold text-slate-800 flex items-center">
+                         <i class="fas fa-graduation-cap text-emerald-500 mr-3"></i>
+                         Quiz Niveau Collège : Gestion & Génie Civil
+                     </h3>
+                     <p class="text-slate-600 mt-2">Testez vos connaissances sur la gestion différenciée et le génie végétal !</p>
+                 </div>
+                 <div class="p-6 md:p-8" id="college-quiz-container">
+                     <!-- Quiz injected by JS -->
+                 </div>
+             </div>
+         </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-300 py-12 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid md:grid-cols-3 gap-8 mb-8">
+                <div>
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-nature-400 to-river-500 flex items-center justify-center text-white font-bold">
+                            <i class="fas fa-water"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-serif text-lg font-bold text-white">Huveaune Explorer</h4>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        Application pédagogique interactive conçue pour les élèves du collège 
+                        dans le cadre de la sensibilisation à la biodiversité et à la gestion des risques naturels.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white mb-4">Partenaires</h4>
+                    <ul class="space-y-2 text-sm">
+                        <li class="flex items-center"><i class="fas fa-city mr-2 text-nature-400"></i>Ville d'Auriol</li>
+                        <li class="flex items-center"><i class="fas fa-water mr-2 text-river-400"></i>EPAGE HuCA</li>
+                        <li class="flex items-center"><i class="fas fa-tree mr-2 text-nature-400"></i>Parc de la Confluence</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white mb-4">Ressources</h4>
+                    <ul class="space-y-2 text-sm">
+                        <li><i class="fas fa-book mr-2 text-earth-400"></i>Panneaux signalétiques V5A3</li>
+                        <li><i class="fas fa-map mr-2 text-earth-400"></i>Cartographie IGN</li>
+                        <li><i class="fas fa-flask mr-2 text-earth-400"></i>Données scientifiques locales</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-slate-800 pt-8 text-center text-xs text-slate-500">
+                <p>© 2026 Huveaune Explorer - Projet pédagogique. Toutes les images sont utilisées à des fins éducatives.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== DATA ====================
+                const speciesData = [
+            {
+                id: 'populus',
+                name: 'Peuplier blanc',
+                latin: 'Populus alba L.',
+                type: 'flora',
+                image: 'images/peuplier blanc feuille.jpg',
+                desc: 'Arbre majestueux de la ripisylve, reconnaissable à ses feuilles blanches argentées au revers.',
+                habitat: 'Bords de cours d\'eau, ripisylve'
+            },
+            {
+                id: 'salix',
+                name: 'Saule pourpre',
+                latin: 'Salix purpurea L.',
+                type: 'flora',
+                image: 'images/saule.jpg',
+                desc: 'Essence caractéristique des zones humides, utilisée pour le génie végétal (fascines).',
+                habitat: 'Ripisylve, berges humides'
+            },
+            {
+                id: 'orme',
+                name: 'Orme champêtre',
+                latin: 'Ulmus minor Mill.',
+                type: 'flora',
+                image: 'images/orme.jpg',
+                desc: 'Arbre robuste de la ripisylve, reconnaissable à ses feuilles asymétriques à la base.',
+                habitat: 'Ripisylve, sols frais et humides'
+            },
+            {
+                id: 'laiche',
+                name: 'Laiche pendante',
+                latin: 'Carex pendula L.',
+                type: 'flora',
+                image: 'images/laiche pendante.jpg',
+                desc: 'Grande plante herbacée aux inflorescences pendantes, typique des lieux frais et ombragés.',
+                habitat: 'Zones humides, sous-bois'
+            },
+            {
+                id: 'frene',
+                name: 'Frêne oxyphylle',
+                latin: 'Fraxinus angustifolia V.',
+                type: 'flora',
+                image: 'images/frene.jpg',
+                desc: 'Arbre de la ripisylve aimant les sols riches et frais, typique des bords de l\'Huveaune.',
+                habitat: 'Berges, ripisylve méditerranéenne'
+            },
+            {
+                id: 'houblon',
+                name: 'Houblon sauvage',
+                latin: 'Humulus lupulus L.',
+                type: 'flora',
+                image: 'images/houblon.jpg',
+                desc: 'Plante grimpante vigoureuse (lianes) se développant sur les arbres de la ripisylve.',
+                habitat: 'Lisières de bois humides, ripisylve'
+            },
+            {
+                id: 'epilobe',
+                name: 'Épilobe à feuilles étroites',
+                latin: 'Chamaenerion angustifolium L.',
+                type: 'flora',
+                image: 'images/epilobe.jpg',
+                desc: 'Plante aux fleurs roses spectaculaires, colonisatrice des sols perturbés ou humides.',
+                habitat: 'Talus, bordures humides'
+            },
+            {
+                id: 'heron',
+                name: 'Héron cendré',
+                latin: 'Ardea cinerea L.',
+                type: 'fauna',
+                image: 'https://kimi-web-img.moonshot.cn/img/cdn.download.ams.birds.cornell.edu/eb28ccfc010ab520396ea6f1d48f12ef6d07d5c4',
+                desc: 'Grand échassier gris qui patiemment pêche le long des berges de l\'Huveaune.',
+                habitat: 'Berges, lit mineur'
+            },
+            {
+                id: 'crapaud',
+                name: 'Crapaud épineux',
+                latin: 'Bufo spinosus D.',
+                type: 'fauna',
+                image: 'https://kimi-web-img.moonshot.cn/img/wildsideholidays.co.uk/044a97a5a3cb58f8f1c6734e04c566fdac622df1.jpg',
+                desc: 'Amphibien terrestre reconnaissable à ses glandes parotoides et sa peau granuleuse.',
+                habitat: 'Zones humides, sous-bois'
+            },
+            {
+                id: 'gecko',
+                name: 'Tarente de Maurétanie',
+                latin: 'Tarentola mauritanica L.',
+                type: 'fauna',
+                image: 'https://kimi-web-img.moonshot.cn/img/www.exotic-pets.co.uk/3529f89e58a4ad8407b554f21657a1e309c70c65.jpg',
+                desc: 'Petit gecko gris-nocturne, excellent chasseur de moustiques sur les parois rocheuses.',
+                habitat: 'Murs, rochers, édifices'
+            },
+            {
+                id: 'barbeau',
+                name: 'Barbeau fluvial',
+                latin: 'Barbus meridionalis R.',
+                type: 'fauna',
+                image: 'https://kimi-web-img.moonshot.cn/img/www.fishbase.se/0c68022502d1b7e8002c96176a456a87c664ce1e.jpg',
+                desc: 'Poisson endémique du sud de la France, indicatrice d\'une eau de bonne qualité.',
+                habitat: 'Lit mineur, eaux vives'
+            },
+            {
+                id: 'blageon',
+                name: 'Blageon',
+                latin: 'Leuciscus souffia R.',
+                type: 'fauna',
+                image: 'https://kimi-web-img.moonshot.cn/img/c8.alamy.com/76f57953ec6e0891679c612e86796b91cf7e7efc.jpg',
+                desc: 'Petit poisson argenté vivant en bancs dans les eaux claires et oxygénées.',
+                habitat: 'Lit mineur, courants'
+            },
+            {
+                id: 'prele',
+                name: 'Prêle des champs',
+                latin: 'Equisetum arvense L.',
+                type: 'flora',
+                image: 'images/prele.jpg',
+                desc: 'Plante primitive sans fleurs ni graines, typique des sols humides et sablonneux.',
+                habitat: 'Zones humides, bords de chemins'
+            },
+            {
+                id: 'roseau',
+                name: 'Roseau commun',
+                latin: 'Phragmites australis L.',
+                type: 'flora',
+                image: 'images/roseau.jpg',
+                desc: 'Grande graminée formant des roselières denses, essentielle pour la filtration de l\'eau.',
+                habitat: 'Berges, zones marécageuses'
+            }
+        ];
+
+        const quizQuestions = [
+            {
+                question: "Quel arbre a des feuilles blanches argentées au revers ?",
+                options: ["Le saule blanc", "Le peuplier blanc", "L'aulne glutineux", "Le chêne vert"],
+                correct: 1,
+                fact: "Le Peuplier blanc (Populus alba) est facilement reconnaissable quand le vent soulève ses feuilles !"
+            },
+            {
+                question: "Quel végétal utilise-t-on pour stabiliser les berges en génie végétal ?",
+                options: ["Des roseaux", "Des saules", "Des aulnes", "Des arbousiers"],
+                correct: 1,
+                fact: "Les fascines de saules reprennent racine et maintiennent naturellement la berge."
+            },
+            {
+                question: "Quel est le rôle principal de la zone humide ?",
+                options: ["Faire de la canoë", "Absorber les crues et protéger la ville", "Nourrir les poissons uniquement", "Récolter du roseau"],
+                correct: 1,
+                fact: "La zone humide agit comme un bassin de rétention naturel lors des fortes pluies."
+            },
+            {
+                question: "Quel poisson est endémique et indicateur de bonne qualité d'eau ?",
+                options: ["Le blageon", "Le barbeau fluvial", "La carpe", "Le sandre"],
+                correct: 1,
+                fact: "Le Barbus meridionalis ne vit que dans les rivières méditerranéennes propres."
+            },
+            {
+                question: "Quelle gestion applique-t-on dans le Bois de la Confluence ?",
+                options: ["Fauche tardive", "Gestion minimale", "Tonte régulière", "Débroussaillage total"],
+                correct: 1,
+                fact: "On intervient le moins possible pour laisser la nature s'exprimer librement."
+            }
+        ];
+
+        const managementData = {
+             minimal: {
+                 title: 'Gestion Minimale',
+                 subtitle: 'Bois de la Confluence & Zone humide',
+                 color: 'nature',
+                 icon: 'seedling',
+                 content: `
+                     <div class="p-6 md:p-8">
+                         <div class="grid md:grid-cols-2 gap-8 items-center">
+                             <div>
+                                 <h4 class="font-serif text-2xl font-bold text-slate-800 mb-4">Laisser faire la nature</h4>
+                                 <p class="text-slate-600 leading-relaxed mb-4">
+                                     Dans le lit de l'Huveaune, l'EPAGE HuCA enlève régulièrement les embâcles 
+                                     (branches, troncs, déchets) qui pourraient faire obstacle au cours d'eau.
+                                 </p>
+                                 <p class="text-slate-600 leading-relaxed mb-4">
+                                     Le bois de la Confluence est riche car les arbres, arbustes et lianes s'y côtoient. 
+                                     Des élagages y sont faits pour que la chute de branches ne présente pas de danger.
+                                 </p>
+                                 <div class="bg-nature-50 rounded-lg p-4 border-l-4 border-nature-500">
+                                     <p class="text-sm text-nature-800 font-medium">
+                                         <i class="fas fa-quote-left mr-2 opacity-50"></i>
+                                         On laisse pousser, on observe et on sélectionne les espèces. On intervient le moins possible.
+                                     </p>
+                                 </div>
+                             </div>
+                             <div class="relative rounded-xl overflow-hidden h-64">
+                                 <img src="images/embacle.jpg" class="w-full h-full object-cover" alt="Gestion Minimale - Embâcle">
+                                 <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
+                                     <p class="text-white text-sm font-medium">Gestion des embâcles</p>
+                                     <p class="text-white text-xs">Prévention des obstacles au courant</p>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                 `
+             },
+             tardive: {
+                 title: 'Fauche Tardive',
+                 subtitle: 'Talus secs & Prairies naturelles',
+                 color: 'amber',
+                 icon: 'scissors',
+                 content: `
+                     <div class="p-6 md:p-8">
+                         <div class="grid md:grid-cols-2 gap-8 items-center">
+                             <div>
+                                 <h4 class="font-serif text-2xl font-bold text-slate-800 mb-4">Respecter le cycle de la nature</h4>
+                                 <p class="text-slate-600 leading-relaxed mb-4">
+                                     On respecte le cycle de la nature en coupant le moins possible la végétation. 
+                                     Les espèces montent en graines avant la fauche.
+                                 </p>
+                                 <p class="text-slate-600 leading-relaxed mb-4">
+                                     Cette pratique favorise la pollinisation et offre un refuge et de la nourriture 
+                                     à la faune tout au long de l'année.
+                                 </p>
+                                 <div class="bg-amber-50 rounded-lg p-4 border-l-4 border-amber-500">
+                                     <p class="text-sm text-amber-800 font-medium">
+                                         <i class="fas fa-quote-left mr-2 opacity-50"></i>
+                                         Les herbes sèches, même pas sales ! On respecte le cycle de la nature.
+                                     </p>
+                                 </div>
+                             </div>
+                             <div class="relative rounded-xl overflow-hidden h-64">
+                                 <img src="images/fauchage tardif.jpg" class="w-full h-full object-cover" alt="Fauche Tardive">
+                                 <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
+                                     <p class="text-white text-sm font-medium">Prairie en graine</p>
+                                     <p class="text-white text-xs">Refuge pour insectes pollinisateurs</p>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                 `
+             },
+             intense: {
+                 title: 'Gestion Intensive',
+                 subtitle: 'Espaces de loisirs & Accès publics',
+                 color: 'red',
+                 icon: 'tractor',
+                 content: `
+                     <div class="p-6 md:p-8">
+                         <div class="grid md:grid-cols-2 gap-8 items-center">
+                             <div>
+                                 <h4 class="font-serif text-2xl font-bold text-slate-800 mb-4">Des espaces ouverts pour tous</h4>
+                                 <p class="text-slate-600 leading-relaxed mb-4">
+                                     Certains espaces, comme les prairies de parc, doivent rester ouverts. 
+                                     On coupe alors régulièrement l'herbe pour permettre l'accès et les loisirs.
+                                 </p>
+                                 <p class="text-slate-600 leading-relaxed mb-4">
+                                     Mais dans notre climat où les pluies se font rares, le fort piétinement du sol 
+                                     par les visiteurs du parc suffit souvent à limiter toute repousse !
+                                 </p>
+                                 <div class="bg-red-50 rounded-lg p-4 border-l-4 border-red-500">
+                                     <p class="text-sm text-red-800 font-medium">
+                                         <i class="fas fa-quote-left mr-2 opacity-50"></i>
+                                         Le piétinement naturel limite la repousse sans intervention mécanique.
+                                     </p>
+                                 </div>
+                             </div>
+                             <div class="relative rounded-xl overflow-hidden h-64">
+                                 <img src="images/limiter la gestion intensive.jpg" class="w-full h-full object-cover" alt="Gestion Intensive">
+                                 <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
+                                     <p class="text-white text-sm font-medium">Espace de promenade</p>
+                                     <p class="text-white text-xs">Gestion adaptée aux usages</p>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                 `
+             }
+        };
+
+        const timelineData = {
+            2016: {
+                title: '2016 - État du site avant restauration',
+                badge: 'bg-slate-100 text-slate-600',
+                content: `
+                    <div class="grid md:grid-cols-2 gap-6 p-6">
+                        <div class="space-y-4">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-500 shrink-0 mt-1"><i class="fas fa-xmark"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Fleuve au lit réduit</h4>
+                                    <p class="text-sm text-slate-600">L'Huveaune coulait dans un lit artificiellement étroit, privé de son lit majeur naturel.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-500 shrink-0 mt-1"><i class="fas fa-xmark"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Sol fortement remblayé</h4>
+                                    <p class="text-sm text-slate-600">Des années de remblaiement avaient surélevé le sol, coupant le fleuve de sa zone d'expansion.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-500 shrink-0 mt-1"><i class="fas fa-xmark"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Friche à faible diversité</h4>
+                                    <p class="text-sm text-slate-600">La végétation était pauvre et les habitats naturels quasi inexistants pour la faune.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-100 rounded-xl p-2 flex items-center justify-center">
+                            <img src="images/etat initial 2016.jpg" alt="État initial 2016" class="w-full h-full object-cover rounded-lg shadow-md">
+                        </div>
+                    </div>
+                `
+            },
+            2018: {
+                title: '2018 - Travaux de terrassement',
+                badge: 'bg-amber-100 text-amber-700',
+                content: `
+                    <div class="grid md:grid-cols-2 gap-6 p-6">
+                        <div class="space-y-4">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 shrink-0 mt-1"><i class="fas fa-person-digging"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Remodelage des sols</h4>
+                                    <p class="text-sm text-slate-600">Enlèvement des remblais et excavation du lit majeur pour restaurer la capacité d'expansion.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 shrink-0 mt-1"><i class="fas fa-water"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Méandrage du lit</h4>
+                                    <p class="text-sm text-slate-600">Création d'un cours d'eau sinueux avec des zones de ralentissement et des bassins de rétention.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 shrink-0 mt-1"><i class="fas fa-road"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Aménagements publics</h4>
+                                    <p class="text-sm text-slate-600">Cheminements adaptés, plateformes d'observation et lieux de découverte.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-amber-100 rounded-xl p-2 flex items-center justify-center">
+                            <img src="images/travaux 2018.jpg" alt="Travaux 2018" class="w-full h-full object-cover rounded-lg shadow-md">
+                        </div>
+                    </div>
+                `
+            },
+            2030: {
+                title: '2030 - Le fleuve retrouvé',
+                badge: 'bg-nature-100 text-nature-700',
+                content: `
+                    <div class="grid md:grid-cols-2 gap-6 p-6">
+                        <div class="space-y-4">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-nature-100 flex items-center justify-center text-nature-600 shrink-0 mt-1"><i class="fas fa-tree"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Ripisylve spontanée</h4>
+                                    <p class="text-sm text-slate-600">Une nouvelle forêt riveraine s'est développée naturellement, recréant des habitats pour la faune et la flore.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-nature-100 flex items-center justify-center text-nature-600 shrink-0 mt-1"><i class="fas fa-shield-halved"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Protection anti-inondation</h4>
+                                    <p class="text-sm text-slate-600">La zone humide absorbe les crues et protège efficacement les zones urbanisées en aval.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-nature-100 flex items-center justify-center text-nature-600 shrink-0 mt-1"><i class="fas fa-users"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Lieu de promenade</h4>
+                                    <p class="text-sm text-slate-600">Un espace de nature riche où les habitants viennent flâner, observer et apprendre.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-nature-100 rounded-xl p-2 flex items-center justify-center">
+                            <img src="images/fleuve retrouvé avenir 2030.jpg" alt="Vision 2030" class="w-full h-full object-cover rounded-lg shadow-md">
+                        </div>
+                    </div>
+                `
+            }
+        };
+
+        // ==================== INITIALIZATION ====================
+        let currentQuiz = 0;
+        let quizScore = 0;
+        let currentFilter = 'all';
+        let currentManagement = 'minimal';
+        let currentKeyStep = 'start';
+        let keyHistory = [];
+        let map = null;
+
+        function enterApp() {
+            const landing = document.getElementById('landing-page');
+            const nav = document.getElementById('main-nav');
+            const body = document.body;
+
+            landing.style.opacity = '0';
+            setTimeout(() => {
+                landing.classList.add('hidden');
+                nav.classList.remove('opacity-0', 'translate-y-[-20px]', 'pointer-events-none');
+                body.classList.remove('overflow-hidden');
+            }, 1000);
+        }
+
+        function init() {
+            createParticles();
+            renderSpecies();
+            renderKeyStep();
+            setTimeline(2018);
+            setManagement('minimal');
+            initQuiz();
+            initCollegeQuiz();
+            loadReports();
+            setTimeout(initMap, 100);
+            
+            // Ensure determination key is visible on load
+            const keyContainer = document.getElementById('determination-key');
+            if (keyContainer && keyContainer.innerHTML.trim() === '') {
+                renderKeyStep();
+            }
+            
+            // Ensure species gallery shows all by default
+            filterSpecies('all');
+        }
+
+        function createParticles() {
+            const container = document.getElementById('particles');
+            if (!container) return;
+            for (let i = 0; i < 20; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.width = Math.random() * 20 + 10 + 'px';
+                p.style.height = p.style.width;
+                p.style.left = Math.random() * 100 + '%';
+                p.style.top = Math.random() * 100 + '%';
+                p.style.animationDelay = Math.random() * 8 + 's';
+                p.style.animationDuration = (Math.random() * 10 + 8) + 's';
+                container.appendChild(p);
+            }
+        }
+
+        // ==================== TABS ====================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.remove('active');
+            });
+            document.getElementById('content-' + tabName).classList.add('active');
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-nature-700', 'shadow-sm');
+                btn.classList.add('text-slate-600');
+            });
+            
+            const activeBtn = document.getElementById('tab-' + tabName);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-600');
+                activeBtn.classList.add('bg-white', 'text-nature-700', 'shadow-sm');
+            }
+            
+            document.getElementById('mobile-menu').classList.add('hidden');
+            
+            // Re-render components when tab is shown
+            if (tabName === 'biodiversite') {
+                renderKeyStep();
+                renderSpecies();
+                renderQuiz();
+            }
+            
+            if (tabName === 'risques') {
+                initMap();
+                if (map) {
+                    setTimeout(() => {
+                        map.invalidateSize();
+                    }, 200);
+                }
+            }
+
+            if (tabName === 'preservation') {
+                setManagement(currentManagement);
+                renderCollegeQuiz();
+            }
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        }
+
+        // ==================== TIMELINE ====================
+        function setTimeline(year) {
+            document.querySelectorAll('.timeline-btn').forEach(btn => {
+                btn.classList.remove('bg-nature-500', 'text-white', 'shadow-md');
+                btn.classList.add('bg-slate-100', 'text-slate-500');
+            });
+            document.getElementById('tl-' + year).classList.remove('bg-slate-100', 'text-slate-500');
+            document.getElementById('tl-' + year).classList.add('bg-nature-500', 'text-white', 'shadow-md');
+            
+            const data = timelineData[year];
+            document.getElementById('timeline-content').innerHTML = `
+                <div class="border-b border-slate-100 p-4 bg-slate-50/50 flex items-center justify-between">
+                    <h3 class="font-serif text-xl font-bold text-slate-800">${data.title}</h3>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold ${data.badge}">${year}</span>
+                </div>
+                ${data.content}
+            `;
+        }
+
+        function zoomImage(src, alt) {
+            const modal = document.createElement('div');
+            modal.style.position = 'fixed'; modal.style.top = '0'; modal.style.left = '0'; modal.style.width = '100%'; modal.style.height = '100%';
+            modal.style.background = 'rgba(0,0,0,0.9)'; modal.style.zIndex = '1000'; modal.style.display = 'flex';
+            modal.style.alignItems = 'center'; modal.style.justifyContent = 'center';
+            modal.onclick = () => modal.remove();
+            modal.innerHTML = `<div class="relative max-w-4xl p-4"><img src="${src}" alt="${alt}" class="rounded-lg shadow-2xl max-h-[90vh]"><button class="absolute top-0 right-0 p-4 text-white hover:text-nature-400"><i class="fas fa-times text-2xl"></i></button></div>`;
+            document.body.appendChild(modal);
+        }
+
+        // ==================== RENDER ====================
+                function renderSpecies() {
+            const grid = document.getElementById('species-grid');
+            const filtered = currentFilter === 'all' ? speciesData : speciesData.filter(s => s.type === currentFilter);
+            
+            grid.innerHTML = filtered.map(s => `
+                <div class="species-card bg-white rounded-xl shadow-md border border-slate-100 overflow-hidden group">
+                    <!-- Image Zone: triggers Full Screen Zoom -->
+                    <div class="h-40 overflow-hidden relative cursor-zoom-in" onclick="zoomImage('${s.image}', '${s.name}')">
+                        <img src="${s.image}" alt="${s.name}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                            <i class="fas fa-search-plus text-white opacity-0 group-hover:opacity-100 text-2xl transition-opacity"></i>
+                        </div>
+                        <div class="absolute top-3 right-3">
+                            <span class="px-2 py-1 rounded-full text-xs font-bold ${s.type === 'flora' ? 'bg-nature-100 text-nature-700' : 'bg-river-100 text-river-700'}">
+                                ${s.type === 'flora' ? '🌿 Flore' : '🦎 Faune'}
+                            </span>
+                        </div>
+                    </div>
+                    <!-- Info Zone: triggers Detail Alert -->
+                    <div class="p-4 cursor-pointer hover:bg-slate-50 transition-colors" onclick="showSpeciesDetail('${s.id}')">
+                        <h4 class="font-bold text-slate-800 text-lg">${s.name}</h4>
+                        <p class="text-xs text-slate-500 italic mb-2">${s.latin}</p>
+                        <p class="text-sm text-slate-600 line-clamp-2">${s.desc}</p>
+                        <div class="mt-3 flex items-center text-xs text-slate-400">
+                            <i class="fas fa-location-dot mr-1"></i> ${s.habitat}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterSpecies(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === type) {
+                    btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+                    btn.classList.add('bg-nature-500', 'text-white', 'shadow-md');
+                } else {
+                    btn.classList.remove('bg-nature-500', 'text-white', 'shadow-md');
+                    btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                }
+            });
+            renderSpecies();
+        }
+
+        function showSpeciesDetail(id) {
+            const s = speciesData.find(x => x.id === id);
+            alert(`${s.name} (${s.latin})
+
+${s.desc}
+
+Habitat : ${s.habitat}`);
+        }
+
+                        // ==================== FLOOD SIMULATION ENGINE ====================
+
+        const NATURAL_PHASES = {
+            etiage: {
+                name: 'Étiage',
+                scientificName: 'Niveau d\'eau minimum',
+                description: 'Période où le débit atteint son point le plus bas. L\'eau reste localisée au fond du lit mineur.',
+                wetlandEffect: 'La zone humide est une réserve prête à recevoir l\'eau.',
+                meanderEffect: 'Les méandres maintiennent un écoulement minimal et l\'humidité locale.',
+                ripisylveEffect: 'La forêt riveraine régule la température pour préserver la faune.',
+                riskLevel: 'Faible',
+                waterLevelPct: 15,
+                flowSpeed: 1.5,
+                spongeSaturation: 10,
+                accent: 'bg-river-300'
+            },
+            montee: {
+                name: 'Montée',
+                scientificName: 'Crue naissante',
+                description: 'Le niveau d\'eau augmente progressivement suite aux précipitations.',
+                wetlandEffect: 'Le sol commence à s\'imbiber doucement comme une éponge.',
+                meanderEffect: 'Le tracé sinueux commence à dissiper l\'énergie cinétique.',
+                ripisylveEffect: 'Les racines freinent doucement les premiers débordements.',
+                riskLevel: 'Modéré',
+                waterLevelPct: 45,
+                flowSpeed: 3.2,
+                spongeSaturation: 40,
+                accent: 'bg-river-500'
+            },
+            crue: {
+                name: 'Pic de Crue',
+                scientificName: 'Débordement majeur',
+                description: 'Le cours d\'eau envahit le lit majeur. L\'eau est stockée naturellement.',
+                wetlandEffect: 'Fonction d\'éponge maximale : stocke d\'immenses volumes, diminuant la crue en aval.',
+                meanderEffect: 'La sinuosité allonge le temps de parcours et diminue le débit de pointe.',
+                ripisylveEffect: 'La végétation crée une rugosité qui freine puissamment le courant.',
+                riskLevel: 'Élevé',
+                waterLevelPct: 85,
+                flowSpeed: 4.8,
+                spongeSaturation: 100,
+                accent: 'bg-river-700'
+            },
+            decrue: {
+                name: 'Décrue',
+                scientificName: 'Retour progressif au lit',
+                description: 'L\'eau se retire lentement du lit majeur vers le lit mineur.',
+                wetlandEffect: 'Restitution lente : évite un tarissement brutal et filtre les sédiments.',
+                meanderEffect: 'L\'écoulement sinueux aide à redéposer les limons fertiles.',
+                ripisylveEffect: 'Les arbres stabilisent les berges humides, empêchant les éboulements.',
+                riskLevel: 'Modéré',
+                waterLevelPct: 40,
+                flowSpeed: 2.5,
+                spongeSaturation: 60,
+                accent: 'bg-river-400'
+            }
+        };
+
+        const AMENAGED_PHASES = {
+            etiage: {
+                name: 'Étiage',
+                scientificName: 'Canal à sec',
+                description: 'Le lit rectiligne évacue l\'eau trop vite. Aucune rétention d\'humidité.',
+                wetlandEffect: 'Aucune zone humide : le sol environnant est drainé et stérile.',
+                meanderEffect: 'Absence de méandres : pas d\'habitats profonds pour les poissons.',
+                ripisylveEffect: 'Absence d\'arbres : l\'eau surchauffe, entraînant l\'eutrophisation.',
+                riskLevel: 'Modéré',
+                waterLevelPct: 10,
+                flowSpeed: 2.8,
+                spongeSaturation: 0,
+                accent: 'bg-slate-400'
+            },
+            montee: {
+                name: 'Montée',
+                scientificName: 'Accélération hydraulique',
+                description: 'Le niveau monte avec une rapidité fulgurante dans le chenal artificiel.',
+                wetlandEffect: 'Le sol imperméabilisé ne joue aucun rôle tampon.',
+                meanderEffect: 'Le canal droit agit comme un toboggan géant sans frottement.',
+                ripisylveEffect: 'L\'absence de végétation élimine tout ralentissement latéral.',
+                riskLevel: 'Élevé',
+                waterLevelPct: 60,
+                flowSpeed: 6.5,
+                spongeSaturation: 0,
+                accent: 'bg-slate-500'
+            },
+            crue: {
+                name: 'Pic de Crue',
+                scientificName: 'Onde de crue violente',
+                description: 'L\'eau déborde violemment et frappe de plein fouet les zones habitées.',
+                wetlandEffect: 'Pas d\'éponge : l\'onde de crue est abrupte et massive.',
+                meanderEffect: 'Le temps de transit court rassemble l\'eau en un seul pic destructeur.',
+                ripisylveEffect: 'Les berges non bétonnées s\'effondrent sans racines pour les maintenir.',
+                riskLevel: 'Très Élevé',
+                waterLevelPct: 100,
+                flowSpeed: 10.0,
+                spongeSaturation: 0,
+                accent: 'bg-red-600'
+            },
+            decrue: {
+                name: 'Décrue',
+                scientificName: 'Tarissement brutal',
+                description: 'L\'eau s\'évacue très rapidement, laissant un milieu stérile.',
+                wetlandEffect: 'Aucune restitution progressive : retour immédiat à un débit faible.',
+                meanderEffect: 'La rectitude provoque une érosion importante du fond du lit.',
+                ripisylveEffect: 'Le lit est sujet à une érosion régressive majeure.',
+                riskLevel: 'Modéré',
+                waterLevelPct: 20,
+                flowSpeed: 4.5,
+                spongeSaturation: 0,
+                accent: 'bg-slate-400'
+            }
+        };
+
+        let currentFloodStage = 0;
+        let currentRiverType = 'natural';
+        let autoFloodInterval = null;
+
+        function setRiverType(type) {
+            currentRiverType = type;
+
+            // Update UI buttons
+            const natBtn = document.getElementById('river-natural');
+            const ameBtn = document.getElementById('river-amenage');
+
+            if (type === 'natural') {
+                natBtn.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-white text-slate-800 shadow-sm';
+                ameBtn.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition-all text-slate-600 hover:bg-slate-100';
+            } else {
+                ameBtn.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-white text-slate-800 shadow-sm';
+                natBtn.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition-all text-slate-600 hover:bg-slate-100';
+            }
+
+            updateSimVisuals();
+            renderSimLabels();
+        }
+
+        function setFloodStage(stage) {
+            currentFloodStage = stage;
+
+            // Update UI buttons
+            document.querySelectorAll('.stage-btn').forEach((btn, idx) => {
+                if (idx === stage) {
+                    btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+                    btn.classList.add('bg-river-500', 'text-white', 'shadow-sm');
+                } else {
+                    btn.classList.remove('bg-river-500', 'text-white', 'shadow-sm');
+                    btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                }
+            });
+
+            updateSimVisuals();
+            renderSimLabels();
+        }
+
+        function updateSimVisuals() {
+            const isNatural = currentRiverType === 'natural';
+            const phaseKey = ['etiage', 'montee', 'crue', 'decrue'][currentFloodStage];
+            const data = isNatural ? NATURAL_PHASES[phaseKey] : AMENAGED_PHASES[phaseKey];
+
+            const svg = document.getElementById('sim-svg');
+            if (!svg) return;
+
+            // 1. Water Level Effect (simulated by a blue overlay or changing path colors)
+            // For a real high-fidelity look, we'd manipulate the SVG paths.
+            // Here we simulate the "filling" of the river.
+            const riverColor = isNatural ? '#38bdf8' : '#94a3b8';
+            const waterOpacity = 0.3 + (data.waterLevelPct / 100) * 0.7;
+
+            // Update the 'lit-mineur' and 'lit-majeur' groups
+            const litMajeur = document.getElementById('sim-lit-majeur');
+            const litMineur = document.getElementById('sim-lit-mineur');
+
+            if (litMajeur) {
+                litMajeur.style.opacity = isNatural ? (data.waterLevelPct > 40 ? 0.6 : 0.2) : 0;
+                litMajeur.style.fill = isNatural ? 'rgba(56, 189, 248, 0.4)' : 'transparent';
+            }
+
+            if (litMineur) {
+                litMineur.style.fill = riverColor;
+                litMineur.style.opacity = waterOpacity;
+            }
+
+            // 2. Flow Speed (Particle animation speed)
+            const particles = document.getElementById('sim-particles');
+            if (particles) {
+                const speed = 10 / data.flowSpeed; // Simple inverse relationship for animation duration
+                particles.querySelectorAll('.flow-particle').forEach(p => {
+                    p.style.animationDuration = `${speed}s`;
+                });
+            }
+        }
+
+        function renderSimLabels() {
+            const isNatural = currentRiverType === 'natural';
+            const phaseKey = ['etiage', 'montee', 'crue', 'decrue'][currentFloodStage];
+            const data = isNatural ? NATURAL_PHASES[phaseKey] : AMENAGED_PHASES[phaseKey];
+
+            const title = document.getElementById('exp-title');
+            const text = document.getElementById('exp-text');
+            const accent = document.getElementById('exp-accent');
+            const points = document.getElementById('exp-points');
+
+            if (title) title.innerText = data.name + ' (' + data.scientificName + ')';
+            if (text) text.innerText = data.description;
+            if (accent) {
+                accent.className = 'w-2 h-10 rounded-full transition-colors duration-500 ' + data.accent;
+            }
+
+            if (points) {
+                points.innerHTML = `
+                    <li class="flex items-start space-x-3 text-xs text-slate-600">
+                        <i class="fas fa-droplet text-river-500 mt-1"></i>
+                        <span><strong>Zone Humide :</strong> ${data.wetlandEffect}</span>
+                    </li>
+                    <li class="flex items-start space-x-3 text-xs text-slate-600">
+                        <i class="fas fa-bezier-curve text-river-500 mt-1"></i>
+                        <span><strong>Méandres :</strong> ${data.meanderEffect}</span>
+                    </li>
+                    <li class="flex items-start space-x-3 text-xs text-slate-600">
+                        <i class="fas fa-tree text-nature-500 mt-1"></i>
+                        <span><strong>Ripisylve :</strong> ${data.ripisylveEffect}</span>
+                    </li>
+                    <li class="flex items-start space-x-3 text-xs text-slate-600">
+                        <i class="fas fa-triangle-exclamation ${data.riskLevel === 'Élevé' || data.riskLevel === 'Très Élevé' ? 'text-red-500' : 'text-amber-500'} mt-1"></i>
+                        <span><strong>Risque :</strong> ${data.riskLevel}</span>
+                    </li>
+                `;
+            }
+        }
+
+        function toggleSimLabels() {
+            const labels = document.getElementById('sim-labels');
+            if (labels) labels.style.display = document.getElementById('toggle-labels').checked ? 'block' : 'none';
+        }
+
+        function toggleSimFlow() {
+            const flow = document.getElementById('sim-particles');
+            if (flow) flow.style.display = document.getElementById('toggle-flow').checked ? 'block' : 'none';
+        }
+
+        function toggleAutoFlood() {
+            const btn = document.getElementById('auto-btn');
+            if (autoFloodInterval) {
+                clearInterval(autoFloodInterval);
+                autoFloodInterval = null;
+                btn.innerHTML = '<i class="fas fa-play mr-1"></i> Auto';
+                btn.classList.remove('bg-river-600');
+                btn.classList.add('bg-slate-800');
+            } else {
+                btn.innerHTML = '<i class="fas fa-stop mr-1"></i> Stop';
+                btn.classList.remove('bg-slate-800');
+                btn.classList.add('bg-river-600');
+                autoFloodInterval = setInterval(() => {
+                    currentFloodStage = (currentFloodStage + 1) % 4;
+                    setFloodStage(currentFloodStage);
+                }, 3000);
+            }
+        }
+
+        function toggleFullscreen() {
+            const container = document.getElementById('simulation-container');
+            if (!document.fullscreenElement) {
+                container.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        const keySteps = {
+            start: {
+                question: "Que souhaitez-vous identifier ?",
+                options: [
+                    { text: "🐾 Un animal", next: "animal_start" },
+                    { text: "🌿 Un végétal", next: "plant_start" }
+                ]
+            },
+            // --- ANIMAUX ---
+            animal_start: {
+                question: "L'animal a-t-il des plumes ?",
+                options: [
+                    { text: "Oui, il a des plumes", next: "heron" },
+                    { text: "Non, pas de plumes", next: "animal_no_feathers" }
+                ]
+            },
+            animal_no_feathers: {
+                question: "L'animal a-t-il des nageoires ?",
+                options: [
+                    { text: "Oui, il a des nageoires", next: "animal_fish" },
+                    { text: "Non, il a des pattes", next: "animal_legs" }
+                ]
+            },
+            animal_fish: {
+                question: "A-t-il des filaments (barbillons) près de la bouche ?",
+                options: [
+                    { text: "Oui", next: "barbeau" },
+                    { text: "Non (Petit poisson argenté)", next: "blageon" }
+                ]
+            },
+            animal_legs: {
+                question: "Comment est sa peau ?",
+                options: [
+                    { text: "Peau très granuleuse avec des pustules (Amphibien)", next: "crapaud" },
+                    { text: "Peau à petits tubercules et doigts élargis (Tarente)", next: "gecko" }
+                ]
+            },
+            // --- VÉGÉTAUX ---
+            plant_start: {
+                question: "Quel est le type de plante ?",
+                options: [
+                    { text: "Un arbre", next: "plant_tree" },
+                    { text: "Une plante plus petite ou liane", next: "plant_small" }
+                ]
+            },
+            plant_tree: {
+                question: "Comment sont les feuilles ?",
+                options: [
+                    { text: "Feuilles simples", next: "tree_simple" },
+                    { text: "Feuilles composées (plusieurs folioles)", next: "frene" }
+                ]
+            },
+            tree_simple: {
+                question: "Le revers de la feuille est-il blanc argenté ?",
+                options: [
+                    { text: "Oui", next: "populus" },
+                    { text: "Non", next: "tree_simple_green" }
+                ]
+            },
+            tree_simple_green: {
+                question: "La base de la feuille est-elle asymétrique ?",
+                options: [
+                    { text: "Oui (Orme)", next: "orme" },
+                    { text: "Non (souvent un buisson)", next: "salix" }
+                ]
+            },
+            plant_small: {
+                question: "Est-ce une plante grimpante ?",
+                options: [
+                    { text: "Oui (Liane)", next: "houblon" },
+                    { text: "Non", next: "small_ground" }
+                ]
+            },
+            small_ground: {
+                question: "A-t-il des fleurs visibles ?",
+                options: [
+                    { text: "Oui", next: "small_flowers" },
+                    { text: "Non (tige segmentée)", next: "prele" }
+                ]
+            },
+            small_flowers: {
+                question: "Les fleurs sont-elles roses en grappes ?",
+                options: [
+                    { text: "Oui", next: "epilobe" },
+                    { text: "Non (grande herbe d'eau)", next: "small_water_plants" }
+                ]
+            },
+            small_water_plants: {
+                question: "La plante a-t-elle un plumeau au sommet ?",
+                options: [
+                    { text: "Oui", next: "roseau" },
+                    { text: "Non (touffe de feuilles)", next: "laiche" }
+                ]
+            }
+        };
+
+        function renderKeyStep() {
+            const step = keySteps[currentKeyStep];
+            const container = document.getElementById('determination-key');
+            const historyContainer = document.getElementById('key-history');
+            
+            // Render History
+            if (keyHistory.length > 0) {
+                historyContainer.innerHTML = keyHistory.map(item => `
+                    <div class="mb-2 p-2 bg-slate-50 rounded-lg border-l-2 border-nature-400 text-xs animate-fade-in">
+                        <div class="text-slate-500 font-bold">${item.question}</div>
+                        <div class="text-nature-700">➜ ${item.answer}</div>
+                    </div>
+                `).join('');
+                historyContainer.classList.remove('hidden');
+            } else {
+                historyContainer.innerHTML = '';
+                historyContainer.classList.add('hidden');
+            }
+
+            // Render Current Question or Result
+            if (step && step.question) {
+                container.innerHTML = `
+                    <div class="bg-nature-50 rounded-xl p-4 border-l-4 border-nature-500 animate-slide-up">
+                        <p class="font-bold text-slate-800 mb-4 text-sm">${step.question}</p>
+                        <div class="space-y-2">
+                            ${step.options.map(opt => `
+                                <button onclick="selectKeyOption('${opt.next}', '${opt.text}')" 
+                                    class="w-full text-left px-4 py-3 rounded-lg bg-white border border-slate-200 hover:border-nature-400 hover:bg-nature-50 transition-all text-sm font-medium shadow-sm">
+                                    ${opt.text}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <button onclick="keyReset()" class="text-xs text-slate-400 hover:text-slate-600 underline mt-2 flex items-center">
+                        <i class="fas fa-rotate-left mr-1"></i> Recommencer
+                    </button>
+                `;
+            } else {
+                // It's a result (species ID)
+                showKeyResult(currentKeyStep);
+            }
+        }
+
+        function selectKeyOption(next, answer) {
+            const step = keySteps[currentKeyStep];
+            keyHistory.push({
+                question: step.question,
+                answer: answer
+            });
+            currentKeyStep = next;
+            renderKeyStep();
+        }
+
+        function showKeyResult(id) {
+            const s = speciesData.find(x => x.id === id);
+            const container = document.getElementById('determination-key');
+            
+            if (!s) {
+                container.innerHTML = `<p class='text-red-500'>Espèce non trouvée (${id}).</p><button onclick='keyReset()'>Retour</button>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="rounded-xl overflow-hidden border border-nature-200 bg-white shadow-lg animate-slide-up">
+                    <img src="${s.image}" class="w-full h-40 object-cover cursor-pointer" alt="${s.name}" onclick="zoomImage('${s.image}', '${s.name}')">
+                    <div class="p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-bold text-lg text-slate-800">${s.name}</h4>
+                            <span class="px-2 py-1 rounded text-[10px] font-bold ${s.type === 'flora' ? 'bg-nature-100 text-nature-700' : 'bg-river-100 text-river-700'}">
+                                ${s.type === 'flora' ? 'Flore' : 'Faune'}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 italic mb-2">${s.latin}</p>
+                        <p class="text-xs text-slate-600 line-clamp-3">${s.desc}</p>
+                        <div class="mt-3 p-2 bg-slate-50 rounded text-[10px] text-slate-500">
+                            <i class="fas fa-location-dot mr-1"></i> ${s.habitat}
+                        </div>
+                    </div>
+                </div>
+                <button onclick="keyReset()" class="mt-4 w-full py-3 bg-nature-500 text-white rounded-xl hover:bg-nature-600 transition-all font-bold shadow-md">
+                    <i class="fas fa-rotate-left mr-2"></i>Nouvelle identification
+                </button>
+            `;
+        }
+
+        function keyReset() {
+            currentKeyStep = 'start';
+            keyHistory = [];
+            renderKeyStep();
+        }
+
+        // ==================== QUIZ ====================
+        function initQuiz() {
+            renderQuiz();
+        }
+
+        function renderQuiz() {
+            if (currentQuiz >= quizQuestions.length) {
+                showQuizResult();
+                return;
+            }
+            
+            const q = quizQuestions[currentQuiz];
+            const container = document.getElementById('quiz-container');
+            
+            container.innerHTML = `
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-sm font-medium text-slate-500">Question ${currentQuiz + 1} / ${quizQuestions.length}</span>
+                        <div class="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-nature-500 transition-all duration-500" style="width: ${((currentQuiz) / quizQuestions.length) * 100}%"></div>
+                        </div>
+                    </div>
+                    <h4 class="text-xl font-bold text-slate-800 mb-6">${q.question}</h4>
+                    <div class="space-y-3">
+                        ${q.options.map((opt, idx) => `
+                            <button onclick="answerQuiz(${idx})" class="quiz-option w-full text-left px-5 py-4 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-700" data-idx="${idx}">
+                                <span class="inline-block w-8 h-8 rounded-full bg-slate-100 text-slate-500 text-sm font-bold flex items-center justify-center mr-3">${String.fromCharCode(65 + idx)}</span>
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+                <div id="quiz-feedback" class="hidden rounded-xl p-4 mt-4"></div>
+            `;
+        }
+
+        function answerQuiz(idx) {
+            const q = quizQuestions[currentQuiz];
+            const buttons = document.querySelectorAll('.quiz-option');
+            const feedback = document.getElementById('quiz-feedback');
+            
+            buttons.forEach(btn => {
+                btn.classList.add('disabled');
+                btn.disabled = true;
+                const btnIdx = parseInt(btn.dataset.idx);
+                if (btnIdx === q.correct) {
+                    btn.classList.add('correct');
+                } else if (btnIdx === idx && idx !== q.correct) {
+                    btn.classList.add('wrong');
+                }
+            });
+            
+            const isCorrect = idx === q.correct;
+            if (isCorrect) quizScore++;
+            
+            feedback.classList.remove('hidden');
+            feedback.className = `rounded-xl p-4 mt-4 ${isCorrect ? 'bg-nature-50 border border-nature-200' : 'bg-red-50 border border-red-200'}`;
+            feedback.innerHTML = `
+                <div class="flex items-start">
+                    <i class="fas ${isCorrect ? 'fa-circle-check text-nature-500' : 'fa-circle-xmark text-red-500'} text-xl mr-3 mt-0.5"></i>
+                    <div>
+                        <p class="font-bold ${isCorrect ? 'text-nature-800' : 'text-red-800'} mb-1">${isCorrect ? 'Bravo !' : 'Pas tout à fait...'}</p>
+                        <p class="text-sm ${isCorrect ? 'text-nature-700' : 'text-red-700'}">${q.fact}</p>
+                    </div>
+                </div>
+                <button onclick="nextQuiz()" class="mt-3 px-6 py-2 bg-slate-800 text-white rounded-lg text-sm font-bold hover:bg-slate-700 transition-colors">
+                    ${currentQuiz < quizQuestions.length - 1 ? 'Question suivante →' : 'Voir mon score'}
+                </button>
+            `;
+        }
+
+        function nextQuiz() {
+            currentQuiz++;
+            renderQuiz();
+        }
+
+        function showQuizResult() {
+            const container = document.getElementById('quiz-container');
+            const percent = Math.round((quizScore / quizQuestions.length) * 100);
+            let message = '', color = '';
+            
+            if (percent === 100) { message = 'Expert de la biodiversité ! 🏆'; color = 'nature'; }
+            else if (percent >= 80) { message = 'Très bon connaisseur ! 🌿'; color = 'nature'; }
+            else if (percent >= 60) { message = 'Continuez à explorer ! 🔍'; color = 'amber'; }
+            else { message = 'Retournez observer la nature ! 🌱'; color = 'slate'; }
+            
+            container.innerHTML = `
+                <div class="text-center py-8">
+                    <div class="w-24 h-24 rounded-full bg-${color}-100 flex items-center justify-center text-${color}-500 text-4xl font-bold mx-auto mb-4 shadow-inner">
+                        ${percent}%
+                    </div>
+                    <h4 class="text-2xl font-bold text-slate-800 mb-2">${message}</h4>
+                    <p class="text-slate-600 mb-6">Vous avez ${quizScore} bonnes réponses sur ${quizQuestions.length} questions.</p>
+                    <button onclick="resetQuiz()" class="px-8 py-3 bg-nature-500 text-white rounded-xl font-bold shadow-lg hover:bg-nature-600 transition-all">
+                        <i class="fas fa-rotate-left mr-2"></i>Rejouer le quiz
+                    </button>
+                </div>
+            `;
+        }
+
+         function resetQuiz() {
+             currentQuiz = 0;
+             quizScore = 0;
+             renderQuiz();
+         }
+         
+         // ==================== COLLEGE QUIZ ====================
+         let currentCollegeQuiz = 0;
+         let collegeQuizScore = 0;
+         
+         const collegeQuizQuestions = [
+             {
+                 question: "Qui est chargé de la gestion du Parc de la Confluence ?",
+                 options: ["Le département uniquement", "Les services techniques de la Ville d'Auriol et l'EPAGE HuCA", "Une entreprise privée étrangère", "Les bénévoles du quartier uniquement"],
+                 correct: 1,
+                 fact: "La gestion est partagée entre la Ville d'Auriol et l'EPAGE HuCA."
+             },
+             {
+                 question: "Pourquoi l'EPAGE HuCA enlève-t-il les embâcles dans le lit de l'Huveaune ?",
+                 options: ["Pour faire du bois de chauffage", "Pour empêcher les poissons de dormir", "Pour éviter qu'ils fassent obstacle et augmentent le risque d'inondation", "Pour nettoyer le fleuve avant un concours de pêche"],
+                 correct: 2,
+                 fact: "Les branches et troncs (embâcles) peuvent bloquer l'écoulement de l'eau et aggraver les crues."
+             },
+             {
+                 question: "Que signifie la 'fauche tardive' pour les prairies ?",
+                 options: ["Couper l'herbe très tôt le matin", "Couper l'herbe la nuit", "Attendre que les espèces montent en graines avant de couper", "Ne jamais couper l'herbe du tout"],
+                 correct: 2,
+                 fact: "Attendre la montée en graines favorise la pollinisation et offre un refuge à la faune."
+             },
+             {
+                 question: "Dans le 'Bois de la Confluence', pourquoi fait-on des élagages ?",
+                 options: ["Pour que la chute de branches ne présente pas de danger", "Pour que les arbres ne montent pas trop haut", "Pour vendre le bois", "Pour faire joli"],
+                 correct: 0,
+                 fact: "La sécurité des promeneurs est assurée par des élagages ciblés malgré une gestion minimale."
+             },
+             {
+                 question: "Pourquoi le piétinement des visiteurs limite-t-il la repousse dans certaines zones ?",
+                 options: ["Parce que les gens arrachent l'herbe", "À cause du climat sec où le sol devient très dur sous les pas", "Parce qu'il y a trop de sel sur le sol", "Parce que l'herbe a peur des gens"],
+                 correct: 1,
+                 fact: "Dans notre climat sec, le simple passage répété suffit souvent à limiter la pousse dans les espaces ouverts."
+             }
+         ];
+
+         function initCollegeQuiz() {
+             console.log("Démarrage du Quiz Collège...");
+             renderCollegeQuiz();
+         }
+         
+         function renderCollegeQuiz() {
+             const container = document.getElementById('college-quiz-container');
+             if (!container) {
+                 console.error("ERREUR : Conteneur 'college-quiz-container' introuvable !");
+                 return;
+             }
+
+             if (currentCollegeQuiz >= collegeQuizQuestions.length) {
+                 showCollegeQuizResult();
+                 return;
+             }
+             
+             const q = collegeQuizQuestions[currentCollegeQuiz];
+             
+             container.innerHTML = `
+                 <div class="mb-6 animate-fade-in">
+                     <div class="flex justify-between items-center mb-4">
+                         <span class="text-sm font-medium text-slate-500">Question ${currentCollegeQuiz + 1} / ${collegeQuizQuestions.length}</span>
+                         <div class="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
+                             <div class="h-full bg-emerald-500 transition-all duration-500" style="width: ${((currentCollegeQuiz) / collegeQuizQuestions.length) * 100}%"></div>
+                         </div>
+                     </div>
+                     <h4 class="text-xl font-bold text-slate-800 mb-6">${q.question}</h4>
+                     <div class="space-y-3" id="college-options-list">
+                         <!-- Options injectées ici -->
+                     </div>
+                 </div>
+                 <div id="college-quiz-feedback" class="hidden rounded-xl p-4 mt-4 animate-slide-up"></div>
+             `;
+
+             const optionsList = document.getElementById('college-options-list');
+             q.options.forEach((opt, idx) => {
+                 const btn = document.createElement('button');
+                 btn.className = 'college-quiz-option w-full text-left px-5 py-4 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 transition-all transform hover:translate-x-2';
+                 btn.innerHTML = `
+                     <span class="inline-block w-8 h-8 rounded-full bg-slate-100 text-slate-500 text-sm font-bold flex items-center justify-center mr-3">${String.fromCharCode(65 + idx)}</span>
+                     ${opt}
+                 `;
+                 btn.onclick = () => answerCollegeQuiz(idx);
+                 btn.setAttribute('data-idx', idx);
+                 optionsList.appendChild(btn);
+             });
+             
+             console.log("Boutons du quiz générés pour la question " + (currentCollegeQuiz + 1));
+         }
+         
+         function answerCollegeQuiz(idx) {
+             const q = collegeQuizQuestions[currentCollegeQuiz];
+             const container = document.getElementById('college-quiz-container');
+             const buttons = container.querySelectorAll('.college-quiz-option');
+             const feedback = document.getElementById('college-quiz-feedback');
+             
+             buttons.forEach(btn => {
+                 btn.classList.add('pointer-events-none', 'opacity-70');
+                 btn.disabled = true;
+                 const btnIdx = parseInt(btn.getAttribute('data-idx'));
+                 if (btnIdx === q.correct) {
+                     btn.classList.remove('border-slate-200');
+                     btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900', 'correct');
+                 } else if (btnIdx === idx && idx !== q.correct) {
+                     btn.classList.remove('border-slate-200');
+                     btn.classList.add('border-red-500', 'bg-red-50', 'text-red-900', 'wrong');
+                 }
+             });
+             
+             const isCorrect = idx === q.correct;
+             if (isCorrect) collegeQuizScore++;
+             
+             feedback.classList.remove('hidden');
+             feedback.className = `rounded-xl p-4 mt-4 animate-slide-up ${isCorrect ? 'bg-emerald-50 border border-emerald-200' : 'bg-red-50 border border-red-200'}`;
+             feedback.innerHTML = `
+                 <div class="flex items-start">
+                     <i class="fas ${isCorrect ? 'fa-circle-check text-emerald-500' : 'fa-circle-xmark text-red-500'} text-xl mr-3 mt-0.5"></i>
+                     <div>
+                         <p class="font-bold ${isCorrect ? 'text-emerald-800' : 'text-red-800'} mb-1">${isCorrect ? 'Bravo !' : 'Pas tout à fait...'}</p>
+                         <p class="text-sm ${isCorrect ? 'text-emerald-700' : 'text-red-700'}">${q.fact}</p>
+                     </div>
+                 </div>
+                 <button onclick="nextCollegeQuiz()" class="mt-3 px-6 py-2 bg-slate-800 text-white rounded-lg text-sm font-bold hover:bg-slate-700 transition-colors shadow-md">
+                     ${currentCollegeQuiz < collegeQuizQuestions.length - 1 ? 'Question suivante →' : 'Voir mon score'}
+                 </button>
+             `;
+         }
+         
+         function nextCollegeQuiz() {
+             currentCollegeQuiz++;
+             renderCollegeQuiz();
+         }
+         
+         function showCollegeQuizResult() {
+             const container = document.getElementById('college-quiz-container');
+             const percent = Math.round((collegeQuizScore / collegeQuizQuestions.length) * 100);
+             let message = '', color = '';
+             
+             if (percent === 100) { message = 'Expert en gestion écologique ! 🏆'; color = 'emerald'; }
+             else if (percent >= 80) { message = 'Très bon connaisseur ! 🌿'; color = 'emerald'; }
+             else if (percent >= 60) { message = 'Continuez à apprendre ! 🔍'; color = 'amber'; }
+             else { message = 'Revoir les notions de base ! 📚'; color = 'slate'; }
+             
+             container.innerHTML = `
+                 <div class="text-center py-8 animate-fade-in">
+                     <div class="w-24 h-24 rounded-full bg-${color}-100 flex items-center justify-center text-${color}-500 text-4xl font-bold mx-auto mb-4 shadow-inner">
+                         ${percent}%
+                     </div>
+                     <h4 class="text-2xl font-bold text-slate-800 mb-2">${message}</h4>
+                     <p class="text-slate-600 mb-6">Vous avez ${collegeQuizScore} bonnes réponses sur ${collegeQuizQuestions.length} questions.</p>
+                     <button onclick="resetCollegeQuiz()" class="px-8 py-3 bg-emerald-500 text-white rounded-xl font-bold shadow-lg hover:bg-emerald-600 transition-all transform hover:-translate-y-1">
+                         <i class="fas fa-rotate-left mr-2"></i>Rejouer le quiz
+                     </button>
+                 </div>
+             `;
+         }
+         
+         function resetCollegeQuiz() {
+             currentCollegeQuiz = 0;
+             collegeQuizScore = 0;
+             renderCollegeQuiz();
+         }
+
+        // ==================== FLOOD SIMULATOR (Intégré via Iframe) ====================
+
+// ==================== IMPROVED MAP ====================
+function initMap() {
+    // La carte Leaflet a été remplacée par une carte statique interactive (Image + Pastilles)
+    // Cette fonction est conservée pour la compatibilité avec le système d'onglets mais ne fait plus rien.
+}
+
+        // ==================== MANAGEMENT ====================
+        function setManagement(type) {
+            currentManagement = type;
+            
+            // Update buttons
+            ['minimal', 'tardive', 'intense'].forEach(t => {
+                const btn = document.getElementById('btn-' + t);
+                if (t === type) {
+                    btn.classList.remove('border-transparent', 'shadow-md');
+                    btn.classList.add('border-' + managementData[t].color + '-300', 'shadow-lg', 'transform', 'scale-105');
+                } else {
+                    btn.classList.remove('border-' + managementData[t].color + '-300', 'shadow-lg', 'transform', 'scale-105');
+                    btn.classList.add('border-transparent', 'shadow-md');
+                }
+            });
+            
+            document.getElementById('management-display').innerHTML = managementData[type].content;
+        }
+
+        // ==================== REPORTING ====================
+        let reportLocation = '';
+
+        function setReportLocation(loc) {
+            reportLocation = loc;
+            document.getElementById('report-location').value = loc;
+            
+            document.querySelectorAll('.loc-btn').forEach(btn => {
+                if (btn.dataset.loc === loc) {
+                    btn.classList.add('bg-nature-100', 'border-nature-400', 'text-nature-700', 'font-medium');
+                } else {
+                    btn.classList.remove('bg-nature-100', 'border-nature-400', 'text-nature-700', 'font-medium');
+                }
+            });
+        }
+
+        function submitReport(e) {
+            e.preventDefault();
+            
+            if (!reportLocation) {
+                alert('Veuillez sélectionner une localisation sur la carte.');
+                return;
+            }
+            
+            const type = document.getElementById('report-type').value;
+            const desc = document.getElementById('report-desc').value;
+            const typeLabels = {
+                biodiversity: '🦋 Biodiversité',
+                pollution: '⚠️ Pollution',
+                degradation: '🌳 Dégradation',
+                embacle: '🪵 Embâcle',
+                other: '📝 Autre'
+            };
+            
+            const locLabels = {
+                bois: 'Bois de la Confluence',
+                'zone-humide': 'Zone humide',
+                berges: 'Berges',
+                prairie: 'Prairies'
+            };
+            
+            const report = {
+                id: Date.now(),
+                type: typeLabels[type],
+                location: locLabels[reportLocation],
+                desc: desc,
+                date: new Date().toLocaleDateString('fr-FR'),
+                status: 'new'
+            };
+            
+            const reports = JSON.parse(localStorage.getItem('huveaune-reports') || '[]');
+            reports.unshift(report);
+            localStorage.setItem('huveaune-reports', JSON.stringify(reports));
+            
+            document.getElementById('report-form').reset();
+            setReportLocation('');
+            loadReports();
+            
+            // Success animation
+            const btn = e.target.querySelector('button[type="submit"]');
+            const original = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check mr-2"></i>Signalement envoyé !';
+            btn.classList.add('bg-nature-600');
+            setTimeout(() => {
+                btn.innerHTML = original;
+                btn.classList.remove('bg-nature-600');
+            }, 2000);
+        }
+
+        function loadReports() {
+            const reports = JSON.parse(localStorage.getItem('huveaune-reports') || '[]');
+            const list = document.getElementById('reports-list');
+            
+            if (reports.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-8 text-slate-400">
+                        <i class="fas fa-clipboard text-3xl mb-2"></i>
+                        <p class="text-sm">Aucun signalement pour le moment.<br>Soyez le premier à contribuer !</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = reports.map(r => `
+                <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="px-2 py-1 rounded-full text-xs font-bold ${r.type.includes('Biodiversité') ? 'bg-nature-100 text-nature-700' : r.type.includes('Pollution') ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">
+                            ${r.type}
+                        </span>
+                        <span class="text-xs text-slate-400">${r.date}</span>
+                    </div>
+                    <div class="flex items-center text-xs text-slate-500 mb-2">
+                        <i class="fas fa-location-dot mr-1"></i> ${r.location}
+                    </div>
+                    <p class="text-sm text-slate-700 line-clamp-2">${r.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        // ==================== START ====================
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+
+    <script>
+        function openCrueVideo() {
+            var modal = document.getElementById('crue-modal');
+            var video = document.getElementById('crue-video');
+            modal.classList.add('open');
+            video.currentTime = 0;
+            video.play();
+        }
+        function closeCrueVideo() {
+            var modal = document.getElementById('crue-modal');
+            var video = document.getElementById('crue-video');
+            modal.classList.remove('open');
+            video.pause();
+            video.currentTime = 0;
+        }
+        function closeCrueVideoOnBg(event) {
+            if (event.target === document.getElementById('crue-modal')) {
+                closeCrueVideo();
+            }
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeCrueVideo();
+        });
+    </script>
+
+</body>
+</html>

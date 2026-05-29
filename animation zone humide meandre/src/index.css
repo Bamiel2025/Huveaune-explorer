@@ -1,0 +1,61 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..800;1,400..800&family=Inter:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-serif: 'Playfair Display', serif;
+  --font-sans: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  
+  --color-brand-paper: #FDFCFB;
+  --color-brand-ink: #2A2D34;
+  --color-brand-sage: #6B705C;
+  --color-brand-moss: #A5A58D;
+  --color-brand-sand: #EDEBD7;
+  --color-brand-clay: #D5BDAF;
+  --color-brand-wood: #B7B7A4;
+  --color-brand-panel: #F0EFEB;
+}
+
+body {
+  background-color: #FDFCFB;
+  color: #2A2D34;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Custom design aesthetics for academic/editorial style */
+.editorial-card {
+  background-color: #ffffff;
+  border: 1px solid #2A2D34;
+  border-radius: 4px;
+}
+
+.editorial-title {
+  font-family: 'Playfair Display', serif;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+/* Animation helpers */
+@keyframes dash {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+@keyframes alertBlinkred {
+  0%, 100% {
+    fill: #ef4444;
+    filter: drop-shadow(0 0 3px rgba(239, 68, 68, 0.5));
+  }
+  50% {
+    fill: #fdfcfb;
+    filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.95));
+  }
+}
+
+.animate-alert-blink {
+  animation: alertBlinkred 1.2s infinite ease-in-out;
+}
+

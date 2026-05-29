@@ -1,0 +1,10 @@
+node_modules/
+.claude/
+.genkit/
+.qodo/
+.antigravitycli/
+dist/
+.env
+*.db
+*.log
+.DS_Store

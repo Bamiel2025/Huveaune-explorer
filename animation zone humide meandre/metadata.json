@@ -1,0 +1,6 @@
+{
+  "name": "Animation Zones Humides et Méandres",
+  "description": "Une animation pédagogique interactive permettant de comprendre le rôle protecteur des zones humides, de la ripisylve et des méandres face aux crues.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
